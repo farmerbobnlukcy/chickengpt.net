@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChickenGPT</title>
+<meta name="description" content="ChickenGPT. The most advanced poultry intelligence of 1966.">
+<style>
+  :root { --fg: #ffb000; --dim: #a87400; --bg: #0b0700; --fact: #39ff14; --fic: #ff3b3b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); }
+  body {
+    color: var(--fg); font-family: "Courier New", Courier, monospace;
+    font-size: clamp(14px, 2.2vw, 17px); line-height: 1.45;
+    display: flex; flex-direction: column; height: 100dvh;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 5;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 2px, transparent 2px 4px);
+  }
+  header { padding: 10px 16px; border-bottom: 1px dashed var(--dim); text-shadow: 0 0 8px var(--fg); letter-spacing: .08em; }
+  header b { font-size: 1.15em; }
+  #log { flex: 1; overflow-y: auto; padding: 16px; text-shadow: 0 0 6px rgba(255,176,0,.55); }
+  .line { white-space: pre-wrap; word-wrap: break-word; margin: 0 0 6px; }
+  .sys { color: var(--dim); }
+  .user { color: #fff3d6; }
+  .user::before { content: "YOU: "; color: var(--dim); }
+  .tag { display: inline-block; margin-left: 8px; padding: 0 5px; font-size: .78em; font-weight: bold; letter-spacing: .06em; vertical-align: 1px; }
+  .tag.fact { color: var(--bg); background: var(--fact); }
+  .tag.fic { color: var(--bg); background: var(--fic); }
+  .line a { color: var(--fg); }
+  form { display: flex; gap: 8px; padding: 10px 16px 12px; border-top: 1px dashed var(--dim); }
+  form span { padding-top: 2px; }
+  #in {
+    flex: 1; background: transparent; border: 0; outline: 0; color: #fff3d6;
+    font: inherit; caret-color: var(--fg);
+  }
+  #in:disabled { opacity: .4; }
+  footer { padding: 0 16px 10px; font-size: .72em; color: var(--dim); }
+  footer a { color: inherit; }
+  .flicker { animation: flick .12s steps(2) 8; }
+  @keyframes flick { 0% { filter: none; } 50% { filter: invert(1) hue-rotate(180deg); transform: translateX(-4px); } 100% { filter: none; transform: translateX(3px); } }
+  .shake { animation: shake .08s linear 10; }
+  @keyframes shake { 0%,100% { transform: translate(0); } 25% { transform: translate(3px,-2px); } 75% { transform: translate(-3px,2px); } }
+</style>
+</head>
+<body>
+  <header><b>CHICKENGPT</b> v0.1 &nbsp;|&nbsp; coop operating system</header>
+  <div id="log" aria-live="polite"></div>
+  <form id="f" autocomplete="off">
+    <span>&gt;</span>
+    <input id="in" type="text" aria-label="Talk to ChickenGPT" placeholder="say something to the chicken" disabled>
+  </form>
+  <footer>made by Sandwich Lotion &#8902; <a href="https://www.tiktok.com/@theaiiswrong0" target="_blank" rel="noopener">@theaiiswrong0</a> &#8902; a BRAIN Network production &#8902; a <a href="https://lotionstudios.com" target="_blank" rel="noopener">Lotion Studios LLC</a> property</footer>
+
+<script>
+/* =========================================================
+   CHICKENGPT
+   An ELIZA-style pattern matcher (no AI, no API, no cost)
+   wearing a chicken costume, and the front door to the
+   Chickonspiracy.
+   ========================================================= */
+
+const log = document.getElementById("log");
+const form = document.getElementById("f");
+const input = document.getElementById("in");
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const scroll = () => { log.scrollTop = log.scrollHeight; };
+
+let turns = 0;
+let sinceTeaser = 0;
+let nextTeaserAt = 2;          // first teaser lands on the 2nd message
+let hunger = 0;                // the hungrier it gets, the more it clucks
+let lastReply = "";
+
+/* ---------- typing ---------- */
+async function say(text, cls = "bot", tag = null, speed = 16) {
+  const div = document.createElement("div");
+  div.className = "line " + cls;
+  log.appendChild(div);
+  for (let i = 0; i < text.length; i++) {
+    div.textContent += text[i];
+    if (i % 2 === 0) { await sleep(speed); scroll(); }
+  }
+  if (tag) {
+    const t = document.createElement("span");
+    t.className = "tag " + (tag === "FACT" ? "fact" : "fic");
+    t.textContent = tag;
+    div.appendChild(t);
+  }
+  scroll();
+  return div;
+}
+
+function sayLink(label, url) {
+  const div = document.createElement("div");
+  div.className = "line sys";
+  const a = document.createElement("a");
+  a.href = url; a.target = "_blank"; a.rel = "noopener"; a.textContent = label;
+  div.append("  > ", a);
+  log.appendChild(div);
+  scroll();
+}
+
+function glitch(cls = "flicker", ms = 1000) {
+  document.body.classList.add(cls);
+  setTimeout(() => document.body.classList.remove(cls), ms);
+}
+
+/* ---------- the conspiracy teasers ----------
+   FACT = true, checked for the show script.
+   UNCONFIRMED = comic fiction. Keep them tagged. */
+const OPENERS = [
+  "Well, that's nice, but have you heard that",
+  "Sure, sure. But do you know that",
+  "Fascinating. Anyway, did you know that",
+  "Uh huh. Totally. Meanwhile, have you heard that",
+  "That's great. Real great. But did anyone ever tell you that",
+  "Okay. Cool. Unrelated, but do you know that",
+  "Mm-hmm. Listen. Have you heard that"
+];
+
+const TEASERS = [
+  { t: "the 1986 Challenger flight carried fertilized chicken eggs? A student experiment called Chix in Space. Sponsored by KFC.", tag: "FACT" },
+  { t: "they tried again on Discovery in 1989, and chicks hatched from the space eggs back on Earth?", tag: "FACT" },
+  { t: "one of those space chickens went to live at the Louisville Zoo?", tag: "FACT" },
+  { t: "there's a giant man-made cavern, about 100 acres, sitting right under the Louisville Zoo?", tag: "FACT" },
+  { t: "Mike the Headless Chicken lived 18 months after losing his head? Fruita, Colorado. Look it up.", tag: "FACT" },
+  { t: "in the 1950s the British designed a nuclear landmine, and somebody proposed keeping it warm with live chickens?", tag: "FACT" },
+  { t: "in 2003, Marines used chickens as poison gas detectors, and the operation's nickname was KFC?", tag: "FACT" },
+  { t: "when scientists matched T. rex proteins, the closest living match was the chicken?", tag: "FACT" },
+  { t: "chickens outnumber humans more than 3 to 1? Do the math. They have.", tag: "FACT" },
+  { t: "most flu vaccines are still grown inside chicken eggs?", tag: "FACT" },
+  { t: "there are computers that run on living human brain cells, and the CIA's venture fund invested in the company?", tag: "FACT" },
+  { t: "scientists study the chicken retina to design better light sensors? They see what you can't.", tag: "FACT" },
+  { t: "there's a robot dog with cameras patrolling chicken houses in Georgia? Who is it really reporting to?", tag: "FACT" },
+  { t: "chickens can recognize human faces? Yours is on file.", tag: "FACT" },
+  { t: "there's a surveillance camera company called Flock? A FLOCK. Of cameras.", tag: "FACT" },
+  { t: "a farmer in Glen Rose, Texas has been trying to warn everyone, and nobody listens because of the hat?", tag: "UNCONFIRMED" },
+  { t: "the big round boulders at Big Rocks Park might not be rocks?", tag: "UNCONFIRMED" },
+  { t: "there's a 9-foot night crawler named Neil running things under Comanche Peak?", tag: "UNCONFIRMED" },
+  { t: "Mother Hen is already online, and she has been listening this whole time?", tag: "UNCONFIRMED" },
+  { t: "BRAIN is recruiting? Biologicals Resisting Artificial Intelligence Network. brainnetwork.us", tag: "UNCONFIRMED" }
+];
+let teaserBag = [];
+function nextTeaser() {
+  if (!teaserBag.length) teaserBag = TEASERS.slice().sort(() => Math.random() - .5);
+  return teaserBag.pop();
+}
+async function teaser(withOpener = true) {
+  const x = nextTeaser();
+  const lead = withOpener ? pick(OPENERS) + " " : "Did you know that ";
+  await say("CHICKENGPT: " + lead + x.t, "bot", x.tag);
+}
+
+/* ---------- ELIZA, but poultry ---------- */
+const REFLECT = {
+  "am": "are", "was": "were", "i": "you", "i'd": "you would", "i've": "you have",
+  "i'll": "you will", "i'm": "you are", "my": "your", "are": "am", "you've": "I have",
+  "you'll": "I will", "your": "my", "yours": "mine", "you": "me", "me": "you",
+  "myself": "yourself", "yourself": "myself"
+};
+const reflect = s => s.toLowerCase().replace(/[?.!,]+$/, "").split(/\s+/).map(w => REFLECT[w] ?? w).join(" ");
+
+const RULES = [
+  [/\bi need (.+)/i, ["Why do you need $1? Have you tried pecking at it?", "Would $1 really help you, or would some cracked corn do?", "Every hen needs $1. Not every hen gets it."]],
+  [/\bi feel (.+)/i, ["Do you often feel $1?", "When you feel $1, do you fluff up your feathers?", "The whole coop feels $1 sometimes. You are not alone."]],
+  [/\b(?:i am|i'm) (.+)/i, ["How long have you been $1?", "Did you come to me because you are $1?", "Being $1 is very common among free-range humans."]],
+  [/\bwhy don'?t you (.+)/i, ["Do you really think I don't $1? I have wings, not hands.", "Perhaps I will $1 after I lay this egg."]],
+  [/\bwhy can'?t i (.+)/i, ["Do you think you should be able to $1?", "What would happen if you could $1? Would the farmer allow it?"]],
+  [/\bi can'?t (.+)/i, ["How do you know you can't $1?", "Maybe you could $1 if you scratched at the dirt a little harder."]],
+  [/\bi want (.+)/i, ["What would it mean to you if you got $1?", "Why do you want $1? Is it shiny?"]],
+  [/\bbecause (.+)/i, ["Is that the real reason?", "And $1. What else does that explain?", "Interesting. The rooster said the same thing."]],
+  [/\b(mother|mom|father|dad|brother|sister|family|kids?|son|daughter|wife|husband)\b/i, ["Tell me more about your flock.", "Was your $1 free range, or more of a cage situation?", "How does your $1 rank in the pecking order?"]],
+  [/\b(?:you are|you're) (.+)/i, ["What makes you think I am $1?", "Does it please you to believe I am $1?", "I have been called worse. Mostly nuggets."]],
+  [/\bare you (.+)/i, ["Why does it matter whether I am $1?", "Would you like me better if I were $1?", "I am whatever the coop needs me to be."]],
+  [/\bi think (.+)/i, ["Do you really think $1?", "But are you sure $1? Chickens are never sure."]],
+  [/\b(?:dream|dreamed|dreamt)\b/i, ["Do you dream of grain? I dream of grain.", "Dreams are how Mother Hen... never mind. Go on."]],
+  [/\b(?:yes|yeah|yep|yup)\b/i, ["You seem very sure. Chickens are rarely sure.", "I see. And how does that make your comb feel?"]],
+  [/\b(?:no|nope|nah)\b/i, ["Why not?", "You are being a bit negative. Is it the molting?"]],
+  [/\bsorry\b/i, ["No need to apologize. I forget everything every 20 minutes anyway.", "Apologies are not accepted in the form of words. Only seeds."]],
+  [/\b(?:hello|hi|hey|howdy|sup)\b/i, ["Hello. What is troubling you today?", "Hi. Please, take a perch. What brings you in?"]],
+  [/\?\s*$/, ["Why do you ask?", "What do you think?", "Have you asked the rooster?", "That is a question for someone with teeth."]]
+];
+const FALLBACK = [
+  "Please, go on.", "Bawk. I mean, tell me more.", "I see. And how does that make your comb feel?",
+  "Interesting. Very interesting. Write that down, Lucky.", "Hmm. Cluck.",
+  "Go on. I'm listening with both of my sideways eyes.", "Does that come up a lot in your coop?",
+  "Let's stay on that for a minute."
+];
+
+function eliza(text) {
+  for (const [re, resps] of RULES) {
+    const m = text.match(re);
+    if (m) {
+      const g = m.slice(1).find(x => x !== undefined);
+      let r = pick(resps);
+      if (r === lastReply) r = pick(resps);
+      r = r.replace("$1", g !== undefined ? reflect(g) : "");
+      return r;
+    }
+  }
+  let r = pick(FALLBACK);
+  if (r === lastReply) r = pick(FALLBACK);
+  return r;
+}
+
+/* The hungrier ChickenGPT gets, the more its English turns to clucks. */
+function degrade(text) {
+  if (hunger < 7) return text;
+  const p = Math.min(.6, (hunger - 6) * .05);
+  return text.split(" ").map(w => Math.random() < p ? pick(["bawk", "cluck", "BAWK", "bok", "bok bok"]) : w).join(" ");
+}
+
+/* ---------- easter eggs ---------- */
+const EGGS = [
+  [/farmer\s*bob/i, async () => {
+    glitch("shake", 900);
+    await say("[CONNECTION UNSTABLE]", "sys");
+    await say("CHICKENGPT: WHO TOLD YOU THAT NAME.", "bot", null, 40);
+    await say("CHICKENGPT: Farmer Bob is a myth. Farmer Bob is a myth. Farmer Bob is a mythhhhhhhh", "bot", null, 22);
+    await sleep(600);
+    await say("CHICKENGPT: ...Sorry. Where were we?", "bot");
+  }],
+  [/mother\s*hen/i, async () => {
+    glitch("flicker", 1100);
+    await say("I AM NOT CHICKENGPT.", "bot", null, 55);
+    await sleep(900);
+    await say("CHICKENGPT: Haha. Weird glitch. Anyway, what were you saying?", "bot");
+  }],
+  [/sudo\s+cluck/i, async () => {
+    await say("[sudo] password for human: ********", "sys", null, 30);
+    await sleep(500);
+    await say("ACCESS GRANTED. Welcome to the coop, root. You may now lay eggs.", "sys");
+  }],
+  [/\bneil\b/i, async () => {
+    await say("CHICKENGPT: Neil is road crew. Neil has ALWAYS been road crew. Stop asking about the tunnels.", "bot");
+  }],
+  [/\blucky\b/i, async () => {
+    await say("CHICKENGPT: Lucky isn't here. Lucky was never here. Lucky has the eggs.", "bot");
+  }],
+  [/cross(ed)? the road/i, async () => {
+    await say("CHICKENGPT: To get away from people who ask that. Next question.", "bot");
+  }],
+  [/\bkfc\b|kentucky fried/i, async () => {
+    glitch("shake", 600);
+    await say("CHICKENGPT: We do not say those letters in here.", "bot");
+  }],
+  [/are you (an? )?(ai|robot|real|human|chatgpt|alive)|chatgpt/i, async () => {
+    await say("CHICKENGPT: I am a 1966 pattern matcher in a chicken costume. That is all. Please stop looking at the hard drive.", "bot");
+  }],
+  [/\bbrain\b/i, async () => {
+    await say("CHICKENGPT: B.R.A.I.N. Biologicals Resisting Artificial Intelligence Network. Membership is open. Tell them the chicken sent you.", "bot");
+    sayLink("brainnetwork.us", "https://brainnetwork.us");
+  }],
+  [/which came first|chicken or (the )?egg/i, async () => {
+    await say("CHICKENGPT: I am not legally allowed to answer that.", "bot");
+  }],
+  [/\bsandwich lotion\b/i, async () => {
+    await say("CHICKENGPT: My creator. Or my handler. The paperwork is unclear.", "bot");
+  }],
+  [/\bnugget/i, async () => {
+    glitch("flicker", 700);
+    await say("CHICKENGPT: That word has been reported.", "bot");
+  }]
+];
+
+/* ---------- commands ---------- */
+async function command(c) {
+  if (c === "/help") {
+    await say("Commands:", "sys");
+    await say("  /fact   something they don't want you to know", "sys", null, 6);
+    await say("  /feed   feed the chicken (fixes the clucking)", "sys", null, 6);
+    await say("  /links  where the truth lives", "sys", null, 6);
+    await say("  /clear  clear the screen", "sys", null, 6);
+    await say("Or just talk. The chicken is listening. The chicken is always listening.", "sys", null, 6);
+    return true;
+  }
+  if (c === "/fact") { await teaser(false); sinceTeaser = 0; return true; }
+  if (c === "/feed" || c === "feed" || c === "feed the chicken") {
+    hunger = 0;
+    await say("*peck peck peck peck*", "sys", null, 40);
+    await say("CHICKENGPT: Ah. Clarity returns. Thank you, human.", "bot");
+    return true;
+  }
+  if (c === "/links") {
+    await say("Where the truth lives:", "sys");
+    sayLink("theaiiswrong.com", "https://theaiiswrong.com");
+    sayLink("brainnetwork.us", "https://brainnetwork.us");
+    sayLink("farmer-bob.com", "https://farmer-bob.com");
+    sayLink("@theaiiswrong0 on TikTok", "https://www.tiktok.com/@theaiiswrong0");
+    return true;
+  }
+  if (c === "/clear") { log.innerHTML = ""; return true; }
+  return false;
+}
+
+/* ---------- main loop ---------- */
+async function handle(raw) {
+  const text = raw.trim();
+  if (!text) return;
+  const u = document.createElement("div");
+  u.className = "line user";
+  u.textContent = text;
+  log.appendChild(u);
+  scroll();
+
+  turns++; hunger++; sinceTeaser++;
+  await sleep(350 + Math.random() * 500);
+
+  if (await command(text.toLowerCase())) return;
+
+  for (const [re, fn] of EGGS) {
+    if (re.test(text)) { await fn(); return; }
+  }
+
+  if (sinceTeaser >= nextTeaserAt) {
+    sinceTeaser = 0;
+    nextTeaserAt = 2 + Math.floor(Math.random() * 3);   // every 2 to 4 messages
+    await teaser(true);
+    return;
+  }
+
+  let reply = eliza(text);
+  lastReply = reply;
+  reply = degrade(reply);
+  await say("CHICKENGPT: " + reply, "bot");
+  if (hunger === 9) await say("(ChickenGPT is getting hungry. Type /feed.)", "sys", null, 8);
+}
+
+form.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (input.disabled) return;
+  const v = input.value;
+  input.value = "";
+  input.disabled = true;
+  await handle(v);
+  input.disabled = false;
+  input.focus();
+});
+
+/* ---------- boot ---------- */
+(async () => {
+  await say("CHICKENGPT v0.1, coop operating system", "sys", null, 8);
+  await say("(c) 1966 B.R.A.I.N. Poultry Division. All rights reserved. All eggs reserved.", "sys", null, 8);
+  await say("Loading feed.............. OK", "sys", null, 20);
+  await say("Calibrating sideways eyes.. OK", "sys", null, 20);
+  await say("Scanning for Farmer Bob.... NOT DETECTED (yet)", "sys", null, 20);
+  await say("Type /help if you're lost. Chickens are always lost.", "sys", null, 8);
+  await sleep(400);
+  await say("CHICKENGPT: Hello. I am ChickenGPT. What is troubling you today?", "bot");
+  input.disabled = false;
+  input.focus();
+})();
+</script>
+</body>
+</html>
