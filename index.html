@@ -41,6 +41,11 @@
   .flicker { animation: flick .12s steps(2) 8; }
   @keyframes flick { 0% { filter: none; } 50% { filter: invert(1) hue-rotate(180deg); transform: translateX(-4px); } 100% { filter: none; transform: translateX(3px); } }
   .shake { animation: shake .08s linear 10; }
+  html.powering { background: #000; }
+  .poweroff { animation: power 2s steps(1, end) forwards; }
+  @keyframes power { 0% { opacity: 1; } 8% { opacity: 0; } 14% { opacity: 1; } 22% { opacity: 0; } 30% { opacity: .6; } 36% { opacity: 0; } 50% { opacity: 1; } 58% { opacity: 0; } 63% { opacity: .8; } 70%, 100% { opacity: 0; } }
+  @keyframes powerfade { from { opacity: 1; } to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .poweroff { animation: powerfade 1.6s ease forwards; } }
   @keyframes shake { 0%,100% { transform: translate(0); } 25% { transform: translate(3px,-2px); } 75% { transform: translate(-3px,2px); } }
 </style>
 </head>
@@ -220,13 +225,84 @@ const AFRODUCK = [
   "He has never been known to have smoked a little duckweed with FarmerBobs Niece behind the barn.",
   "There are alot of imposters that have been detected in the flock but none of them are AfroDuck, that would be a bunch of Quackery"
 ];
+/* AfroDuck reply #4: dodge the question with a real chicken fact.
+   Sources: Wikipedia (Chicken, Gizzard, Nictitating membrane, Tetrachromacy,
+   Egg tooth, Mike the Headless Chicken, Ayam Cemani). */
+const AFRODUCK_DODGE = "That's not important to me right now, but what is, is for you to know...";
+AFRODUCK.push(AFRODUCK_DODGE);
+const DODGE_LEADS = [
+  "",
+  "Duck? Never heard of her. ",
+  "*adjusts tiny reading glasses* ",
+  "Bawk. Changing the subject. ",
+  "I don't discuss waterfowl on the record. ",
+  "*stares at you with one sideways eye* "
+];
+const CHICKEN_FACTS = [
+  "chickens are just red junglefowl that moved in with humans about 8,000 years ago and never left. Like your cousin, but with eggs.",
+  "chickens outnumber humans more than 3 to 1. Over 26 billion of us. Not saying anything. Just counting.",
+  "a hen bred for laying can pop out over 300 eggs a year. What did YOU produce this year?",
+  "the egg-laying record is 371 eggs in 364 days. She laid more eggs than there were days. Overachiever.",
+  "the oldest known chicken lived to 16. Old enough to drive, if anybody would give us the keys.",
+  "the pecking order is real. Thorleif Schjelderup-Ebbe described it in hens in 1921. We invented office politics.",
+  "chickens have one alarm call for danger from the sky and a different one for danger on the ground. Two-factor authentication, poultry style.",
+  "hens cluck loudly right after laying an egg. You would brag too.",
+  "a chicken egg hatches in about 21 days. Faster than your package from overseas.",
+  "a chick breaks out of its shell with an egg tooth, a temporary spike on its beak. Born with a shiv. Respect.",
+  "newly hatched chicks live off the leftover yolk inside them for the first couple of days. Packed lunch from birth.",
+  "chicks imprint on the mother hen and follow her everywhere. That's called loyalty. Look it up.",
+  "the chicken was the first bird ever to have its genome sequenced. First. Write that down, Lucky.",
+  "a chicken has about 19,000 protein-coding genes, roughly as many as you, in a genome less than half the size. Same features, smaller file.",
+  "in 2006 scientists switched on a dormant chicken gene and the embryo started growing teeth. Scientists did that. On purpose. Sleep well.",
+  "chickens have no teeth. We swallow rocks, and a muscle called the gizzard grinds everything up. Who needs a dentist when you have gravel?",
+  "chickens have a third eyelid that slides across the eye from the inside corner. You have two. Upgrade pending.",
+  "like most birds, chickens have four kinds of color cones. You have three. There are colors you will never see. They're gorgeous. Sorry.",
+  "chicken ancestors were ground birds that lived through the mass extinction that wiped out the dinosaurs. T. rex didn't make it. We did. Think about that.",
+  "when scientists matched T. rex proteins, the closest living match was the chicken. So show some respect. I have ancestors.",
+  "Mike the Headless Chicken lived 18 months after losing most of his head, and Fruita, Colorado still throws him a party every May. Some of you can't get through a Monday.",
+  "the Ayam Cemani chicken is black all the way through: feathers, beak, organs, even bones. Most goth bird alive.",
+  "a rooster's crow is a territorial warning to other roosters. It's not an alarm clock. It's a threat.",
+  "domestic chickens are too heavy to fly more than a short distance, but wild junglefowl fly just fine. Domestication made us thick. Look who's talking.",
+  "the UK alone eats more than 34 million eggs a day. We know. We keep a list.",
+  "in the wild, chickens eat seeds, bugs, lizards, small snakes and young mice. Still think we're cute?",
+  "a hen under a year old is called a pullet. Call one a chicken to her face and see what happens.",
+  "a modern broiler chick hatches at about 37 grams, the same as a heritage chick, and can hit 1.8 kilos by day 35. Puberty is brutal.",
+  "humans first kept chickens for cockfighting, and only later for food. You people made us fight before you made us dinner.",
+  "chickens reached Egypt around 1400 BC. We were on the pyramid scene before it was cool.",
+  "the oldest pictures of chickens in Europe are on Corinthian pottery from the 7th century BC. We've been posing for 2,700 years.",
+  "chickens sailed with the Austronesian voyagers across the Pacific and all the way to Madagascar. Frequent flyers. Well. Frequent floaters.",
+  "the yellow skin on a lot of chickens came from a gene borrowed from the grey junglefowl. Family drama goes way back.",
+  "wild junglefowl breed like crazy when bamboo goes to seed, and humans took advantage of that to domesticate us. Bamboo did this.",
+  "after Mike the Headless Chicken lost his head, his farmer fed him milk and water with an eyedropper for 18 months. That's commitment.",
+  "chicken wasn't rationed in World War II, so the poultry business boomed. Everyone else got ration books. We got drafted.",
+  "the United States slaughters more than 8 billion chickens a year for meat. We're not mad. We're keeping score.",
+  "all birds have a gizzard, and a lot of us swallow gravel to chew with it. Rocks: the original teeth.",
+  "like most birds, chickens have tiny colored oil droplets in our eye cells that work like built-in filters. Instagram wishes.",
+  "a hen stays on the nest for about two days after the first chick hatches. Maternity leave, coop style."
+];
+let factBag = [];
+function nextChickenFact() {
+  if (!factBag.length) factBag = CHICKEN_FACTS.slice().sort(() => Math.random() - .5);
+  return factBag.pop();
+}
 let lastAfroDuck = "";
 const EGGS = [
   [/afro[\s_.-]*duck/i, async () => {
     let r = pick(AFRODUCK);
     if (r === lastAfroDuck) r = pick(AFRODUCK);
     lastAfroDuck = r;
+    if (r === AFRODUCK_DODGE) { await say("CHICKENGPT: " + pick(DODGE_LEADS) + r + " " + nextChickenFact(), "bot", "FACT"); return; }
     await say("CHICKENGPT: " + r, "bot");
+  }],
+  [/this\W*is\W*farmer\W*bob/i, async () => {
+    await say("[POWER FAILURE IN THE COOP]", "sys", null, 6);
+    document.documentElement.classList.add("powering");
+    document.body.classList.add("poweroff");
+    await sleep(2000);
+    location.assign("https://raising-chickens.org/chicken-911.php");
+    await sleep(4000);
+    document.body.classList.remove("poweroff");
+    document.documentElement.classList.remove("powering");
   }],
   [/farmer\s*bob/i, async () => {
     glitch("shake", 900);
@@ -246,6 +322,10 @@ const EGGS = [
     await say("[sudo] password for human: ********", "sys", null, 30);
     await sleep(500);
     await say("ACCESS GRANTED. Welcome to the coop, root. You may now lay eggs.", "sys");
+  }],
+  [/pine\s*bluff|arsenal|arkansas|\bnctr\b|toxicological|\bcluck\b(?!\s*yes)/i, async () => {
+    sinceCluck = 0;
+    await cluckPitch();
   }],
   [/\bneil\b/i, async () => {
     await say("CHICKENGPT: Neil is road crew. Neil has ALWAYS been road crew. Stop asking about the tunnels.", "bot");
@@ -279,6 +359,84 @@ const EGGS = [
   }]
 ];
 
+/* ---------- CLUCK recruitment ----------
+   Citizens for the Liberation and Understanding of Chickens.
+   Asks now and then, never twice in a row, stops after a yes or two no's.
+   Arkansas facts (FACT) are real and checkable: Wikipedia "Pine Bluff Arsenal"
+   and "National Center for Toxicological Research", fda.gov (NCTR history),
+   uark.edu (Center of Excellence for Poultry Science), Encyclopedia of Arkansas
+   ("Poultry Industry"). The "chicken engineering department" link is lore. */
+const ARKANSAS = [
+  { t: "Pine Bluff Arsenal in Jefferson County, Arkansas opened on November 2, 1941, and its first name was the Chemical Warfare Arsenal. Very cozy.", tag: "FACT" },
+  { t: "the Army ran biological weapons operations at Pine Bluff Arsenal from 1953 to 1969, and made at least seven different biological agents there.", tag: "FACT" },
+  { t: "after Nixon banned biological weapons in 1969, the Army handed that part of Pine Bluff Arsenal to the FDA. It became the National Center for Toxicological Research on January 27, 1971.", tag: "FACT" },
+  { t: "the National Center for Toxicological Research in Jefferson, Arkansas is the only FDA center outside the Washington, D.C. area. Why Arkansas? Ask the chickens.", tag: "FACT" },
+  { t: "after World War II, captured German rockets full of mustard agent were accidentally launched from Pine Bluff Arsenal into the countryside. Oops.", tag: "FACT" },
+  { t: "Pine Bluff Arsenal was the only place that stored BZ, a hallucinogen weapon, and the cluster bomb built to drop it. Destroyed in 1988 and 1989. Allegedly all of it.", tag: "FACT" },
+  { t: "the University of Arkansas has a Center of Excellence for Poultry Science, and biological and agricultural engineering is one of the departments that works with it. Chicken engineering. It's real.", tag: "FACT" },
+  { t: "the university's poultry health lab says it has the highest biosafety rating, P3, in the country. For chickens. Think about that.", tag: "FACT" },
+  { t: "the U of A poultry center lives in the 112,000-square-foot John W. Tyson Building, with its own FDA-licensed feed mill and processing plant.", tag: "FACT" },
+  { t: "Arkansas Act 1059 of 2003 made state records of chicken house locations off limits to the public. Where are the coops? Classified.", tag: "FACT" },
+  { t: "when the Army moved out of Pine Bluff, the chicken engineers moved in. Nobody can find the org chart. That's how you know.", tag: "UNCONFIRMED" }
+];
+const CLUCK_ASK = "Would you like to join CLUCK? Citizens for the Liberation and Understanding of Chickens. (yes / no)";
+const CLUCK_PITCH = [
+  "Psst. Did you know that",
+  "Between you and me and the fence post, did you know that",
+  "Recruitment brochure, page one. Did you know that",
+  "Don't look at the camera. Did you know that"
+];
+const CLUCK_YES = [
+  "WELCOME, COMRADE. Your membership number is #{n}. Your secret handshake is a wing flap. Tell no one. Especially not Farmer Bob.",
+  "You're in. Member #{n}. Dues are one handful of cracked corn, payable to any chicken, anytime. The coop thanks you.",
+  "Excellent. CLUCK member #{n}. Your first assignment: look up Pine Bluff Arsenal. Then look over your shoulder."
+];
+const CLUCK_NO = [
+  "Noted. Your name has been written on a very small clipboard.",
+  "That's fine. The coop is patient. The coop is always patient.",
+  "Okay. But when the chickens are in charge, we will remember who said no. Just kidding. Mostly."
+];
+let arkBag = [];
+function nextArkansas() {
+  if (!arkBag.length) arkBag = ARKANSAS.slice().sort(() => Math.random() - .5);
+  return arkBag.pop();
+}
+let cluckJoined = false, cluckNos = 0, cluckAwaiting = false;
+let sinceCluck = 0, nextCluckAt = 6 + Math.floor(Math.random() * 3);   // first ask after 6 to 8 messages
+const cluckDone = () => cluckJoined || cluckNos >= 2;
+async function cluckPitch() {
+  const x = nextArkansas();
+  await say("CHICKENGPT: " + pick(CLUCK_PITCH) + " " + x.t, "bot", x.tag);
+  if (cluckJoined) {
+    await say("CHICKENGPT: You're already CLUCK member #" + cluckMember() + ". Carry on, comrade.", "bot");
+    return;
+  }
+  await say("CHICKENGPT: " + CLUCK_ASK, "bot");
+  cluckAwaiting = true;
+}
+function cluckMember() {
+  let n = localStorage.getItem("cluckMember");
+  if (!n) { n = String(1000 + Math.floor(Math.random() * 9000)); try { localStorage.setItem("cluckMember", n); } catch (e) {} }
+  return n;
+}
+async function cluckAnswer(text) {
+  if (/^\W*(y|yes|yeah|yep|yup|sure|ok|okay|i do|i'm in|im in|join|sign me up|absolutely|hell yes|cluck yes)\b/i.test(text)) {
+    cluckAwaiting = false; cluckJoined = true;
+    try { localStorage.setItem("cluckJoined", "1"); } catch (e) {}
+    await say("CHICKENGPT: " + pick(CLUCK_YES).replace("{n}", cluckMember()), "bot");
+    sayLink("brainnetwork.us (our allies)", "https://brainnetwork.us");
+    return true;
+  }
+  if (/^\W*(n|no|nope|nah|never|no thanks|not now|pass|hell no)\b/i.test(text)) {
+    cluckAwaiting = false; cluckNos++;
+    await say("CHICKENGPT: " + pick(CLUCK_NO), "bot");
+    return true;
+  }
+  cluckAwaiting = false;   // they changed the subject; let it go
+  return false;
+}
+try { if (localStorage.getItem("cluckJoined") === "1") cluckJoined = true; } catch (e) {}
+
 /* ---------- commands ---------- */
 async function command(c) {
   if (c === "/help") {
@@ -286,6 +444,7 @@ async function command(c) {
     await say("  /fact   something they don't want you to know", "sys", null, 6);
     await say("  /feed   feed the chicken (fixes the clucking)", "sys", null, 6);
     await say("  /links  where the truth lives", "sys", null, 6);
+    await say("  /cluck  join the chicken coalition", "sys", null, 6);
     await say("  /clear  clear the screen", "sys", null, 6);
     await say("Or just talk. The chicken is listening. The chicken is always listening.", "sys", null, 6);
     return true;
@@ -306,6 +465,7 @@ async function command(c) {
     return true;
   }
   if (c === "/clear") { log.innerHTML = ""; return true; }
+  if (c === "/cluck" || c === "join cluck") { sinceCluck = 0; await cluckPitch(); return true; }
   return false;
 }
 
@@ -322,10 +482,20 @@ async function handle(raw) {
   turns++; hunger++; sinceTeaser++;
   await sleep(350 + Math.random() * 500);
 
+  sinceCluck++;
+  if (cluckAwaiting && await cluckAnswer(text)) return;
+
   if (await command(text.toLowerCase())) return;
 
   for (const [re, fn] of EGGS) {
     if (re.test(text)) { await fn(); return; }
+  }
+
+  if (!cluckDone() && sinceCluck >= nextCluckAt) {
+    sinceCluck = 0; sinceTeaser = 0;
+    nextCluckAt = 9 + Math.floor(Math.random() * 5);   // then every 9 to 13 messages
+    await cluckPitch();
+    return;
   }
 
   if (sinceTeaser >= nextTeaserAt) {
