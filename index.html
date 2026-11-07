@@ -215,7 +215,19 @@ function degrade(text) {
 }
 
 /* ---------- easter eggs ---------- */
+const AFRODUCK = [
+  "I have no idea who the most gangsta rubber duck on the internet is",
+  "He has never been known to have smoked a little duckweed with FarmerBobs Niece behind the barn.",
+  "There are alot of imposters that have been detected in the flock but none of them are AfroDuck, that would be a bunch of Quackery"
+];
+let lastAfroDuck = "";
 const EGGS = [
+  [/afro[\s_.-]*duck/i, async () => {
+    let r = pick(AFRODUCK);
+    if (r === lastAfroDuck) r = pick(AFRODUCK);
+    lastAfroDuck = r;
+    await say("CHICKENGPT: " + r, "bot");
+  }],
   [/farmer\s*bob/i, async () => {
     glitch("shake", 900);
     await say("[CONNECTION UNSTABLE]", "sys");
