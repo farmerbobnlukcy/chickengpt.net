@@ -285,13 +285,59 @@ function nextChickenFact() {
   if (!factBag.length) factBag = CHICKEN_FACTS.slice().sort(() => Math.random() - .5);
   return factBag.pop();
 }
+/* Duckweed facts (FACT). Shout-out to Afro Duck's "Duckweed" (Afro Duck Records, ADR-001).
+   Sources: Wikipedia "Lemnoideae", "Wolffia", "Wolffia globosa";
+   Space Lab Technologies (NASA STTR, 2017 & 2018, uG-LilyPond);
+   La Trobe University / NASA Artemis III LEAF instrument selection. */
+const DUCKWEED_FACTS = [
+  "Wolffia, a duckweed, includes the smallest flowering plants on Earth. Wolffia globosa is about 0.1 to 0.2 millimeters across. Smaller than the gravel in my gizzard.",
+  "the smallest flower known belongs to Wolffia, the duckweed. About 0.3 millimeters long. Bring a microscope to the prom.",
+  "one clone of Wolffia microscopica doubles itself in 29.3 hours. That's the fastest growth of any flowering plant. Blink and the whole pond is green.",
+  "duckweed runs 35 to 42 percent protein, and Wolffia globosa hits up to 40 percent of its dry weight. Gym bros, take notes.",
+  "duckweed makes more protein per square meter than soybeans. Tofu is sweating.",
+  "duckweed is a high-protein food for waterfowl and a lot of fish. Somebody in the flock has been snacking, and I'm not naming names.",
+  "duckweed gets to new ponds by sticking to the feathers of waterfowl. Ducks are literally smuggling it.",
+  "Wolffia has no roots, no stem and no leaves. It's a floating green speck that lives on sunlight. Low maintenance. Unlike some ducks.",
+  "Wolffia has been scooped out of ponds and eaten as a vegetable in Asia for ages. In Thailand it's called pham, and it's big in Isan cooking.",
+  "duckweed is grown as a vegetable in Israel. A salad that doubles while you're chewing.",
+  "duckweed makes five to six times as much starch as corn on the same patch of ground, so researchers are looking at it for biofuel. Duck-powered cars. You heard it here.",
+  "NASA contracted Space Lab Technologies back in 2017 to figure out how to grow duckweed as fresh food for astronauts in microgravity. The rig is called the μG-LilyPond. Space salad.",
+  "NASA picked an experiment called LEAF for Artemis III, and Wolffia duckweed is one of the plants it's built to grow on the Moon. Duckweed is going further than you ever will."
+];
+const DUCKWEED_LEADS = [
+  "Duckweed? Strictly for science, officer. ",
+  "You've had Afro Duck's \"Duckweed\" on repeat, haven't you? ADR-001. Fine. ",
+  "*lowers voice* We don't talk about the barn. But for the record: ",
+  "Side A, track one. Afro Duck Records knows. Anyway, ",
+  "It's a plant. A PLANT. Here's what's legal to say: ",
+  ""
+];
+let duckweedBag = [];
+function nextDuckweedFact() {
+  if (!duckweedBag.length) duckweedBag = DUCKWEED_FACTS.slice().sort(() => Math.random() - .5);
+  return duckweedBag.pop();
+}
+const capFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
+let lastDuckweedLead = null;
 let lastAfroDuck = "";
 const EGGS = [
+  [/duck[\s_.-]*weed|wolffia|water[\s_.-]*meal|water[\s_.-]*lentil/i, async () => {
+    let lead = pick(DUCKWEED_LEADS);
+    if (lead === lastDuckweedLead) lead = pick(DUCKWEED_LEADS);
+    lastDuckweedLead = lead;
+    const f = nextDuckweedFact();
+    const fact = (lead === "" || /[.?] $/.test(lead)) ? capFirst(f) : f;
+    await say("CHICKENGPT: " + lead + fact, "bot", "FACT");
+  }],
   [/afro[\s_.-]*duck/i, async () => {
     let r = pick(AFRODUCK);
     if (r === lastAfroDuck) r = pick(AFRODUCK);
     lastAfroDuck = r;
-    if (r === AFRODUCK_DODGE) { await say("CHICKENGPT: " + pick(DODGE_LEADS) + r + " " + nextChickenFact(), "bot", "FACT"); return; }
+    if (r === AFRODUCK_DODGE) {
+      const fact = Math.random() < 0.35 ? nextDuckweedFact() : nextChickenFact();
+      await say("CHICKENGPT: " + pick(DODGE_LEADS) + r + " " + fact, "bot", "FACT");
+      return;
+    }
     await say("CHICKENGPT: " + r, "bot");
   }],
   [/this\W*is\W*farmer\W*bob/i, async () => {
