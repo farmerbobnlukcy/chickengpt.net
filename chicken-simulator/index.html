@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Chicken Simulator</title>
+<meta name="description" content="A laser-eyed chicken, one town, no rules. A Lotion Studios LLC chaos sim.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#c{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.6)}
+#score{position:absolute;left:14px;top:12px;font-weight:800;font-size:13px;letter-spacing:.06em}
+#pts{display:block;font:900 30px Impact,system-ui;letter-spacing:.02em}
+.meter{width:190px;height:12px;border:2px solid #fff;border-radius:8px;overflow:hidden;background:rgba(0,0,0,.4);margin-top:6px}
+#meter{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff3b30,#ffcc00)}
+#score.ready #meter{animation:pulse .4s infinite alternate}
+#score.rex #meter{background:linear-gradient(90deg,#3fa34d,#b6ff5c)}
+@keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.8)}}
+#meterLabel{display:block;margin-top:4px;font-size:12px}
+#obj{position:absolute;right:12px;top:12px;background:rgba(0,0,0,.45);border-radius:10px;padding:8px 12px 8px 10px;font-size:13px;max-width:250px}
+#obj b{display:block;font:900 15px Impact,system-ui;letter-spacing:.04em;margin-bottom:4px}
+#obj ul{margin:0;padding-left:18px}
+#obj li{margin:2px 0}
+#obj li.done{opacity:.55;text-decoration:line-through}
+#cross{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-10px 0 0 -10px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+#cross.on{border-color:#ff3b30;box-shadow:0 0 8px #ff3b30}
+#hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(0,0,0,.55);padding:6px 14px;border-radius:999px;font-weight:700;font-size:14px;display:none;white-space:nowrap}
+#toast{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);font:900 clamp(26px,6vw,58px)/1 Impact,system-ui;color:#ffe14a;-webkit-text-stroke:2px #000;opacity:0;transition:opacity .25s;text-align:center;white-space:nowrap}
+#popups{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.pop{position:absolute;left:0;top:0;font:900 18px Impact,system-ui;color:#fff;-webkit-text-stroke:1px #000;white-space:nowrap;will-change:transform}
+.pop.big{font-size:26px;color:#ffe14a}
+.pop.red{color:#ff6a5a}
+.pop.say{font:800 14px system-ui;-webkit-text-stroke:0;background:#fff;color:#111;padding:3px 8px;border-radius:10px;text-shadow:none}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s}
+#touch{display:none}
+body.touch #touch{display:block}
+body.touch #obj{font-size:11px;max-width:170px}
+body.touch #hint{bottom:170px}
+#stick{position:fixed;left:22px;bottom:26px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.5);touch-action:none}
+#knob{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.75)}
+.tb{position:fixed;width:70px;height:70px;border-radius:50%;border:3px solid #fff;background:rgba(0,0,0,.45);color:#fff;font:900 14px system-ui;touch-action:none;padding:0}
+#bZap{right:20px;bottom:104px;width:94px;height:94px;background:rgba(208,33,28,.85);font-size:18px}
+#bJump{right:124px;bottom:24px}
+#bAct{right:22px;bottom:20px;width:70px;height:70px}
+#bRex{right:128px;bottom:112px;opacity:.4}
+#bRex.ready{opacity:1;background:rgba(63,163,77,.9);animation:pulse .4s infinite alternate}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(rgba(0,0,0,.35),rgba(0,0,0,.85));color:#fff;z-index:5;overflow:auto}
+#start .card{max-width:540px;padding:24px;text-align:center}
+#start h1{margin:0;font:900 clamp(42px,10vw,78px)/.92 Impact,system-ui;color:#ffe14a;-webkit-text-stroke:2px #000;letter-spacing:.01em}
+#start .tag{margin:10px 0 18px;font-size:17px;font-weight:700}
+#start ul{list-style:none;padding:0;margin:0 auto 18px;font-size:14px;line-height:1.6;text-align:left;display:inline-block}
+#start kbd{display:inline-block;min-width:18px;padding:0 6px;border:1px solid #fff8;border-radius:5px;font:700 12px ui-monospace,monospace;text-align:center;margin-right:4px}
+#play{font:900 26px Impact,system-ui;letter-spacing:.05em;padding:12px 44px;border-radius:999px;border:3px solid #000;background:#ff3b30;color:#fff;cursor:pointer;box-shadow:0 5px 0 #7a0e0a}
+#play:active{transform:translateY(3px);box-shadow:0 2px 0 #7a0e0a}
+#start .foot{margin-top:18px;font-size:12px;opacity:.75}
+#start .foot a{color:#fff}
+.touchonly{display:none}body.touch .touchonly{display:block}body.touch .deskonly{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="popups"></div>
+<div id="hud">
+  <div id="score">CHAOS<span id="pts">0</span><div class="meter"><i id="meter"></i></div><span id="meterLabel">T-Rex charge</span></div>
+  <div id="obj"><b>TAKE OVER THE TOWN</b><ul id="objList"></ul></div>
+  <div id="cross"></div>
+  <div id="hint"></div>
+  <div id="toast"></div>
+</div>
+<div id="flash"></div>
+<div id="touch">
+  <div id="stick"><div id="knob"></div></div>
+  <button class="tb" id="bZap">ZAP</button>
+  <button class="tb" id="bJump">JUMP</button>
+  <button class="tb" id="bAct">DOG</button>
+  <button class="tb" id="bRex">REX</button>
+</div>
+<div id="start">
+  <div class="card">
+    <h1>CHICKEN<br>SIMULATOR</h1>
+    <p class="tag">One regular old chicken. Laser eyes. A whole town that has it coming.</p>
+    <ul class="deskonly">
+      <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk, <kbd>Shift</kbd> sprint</li>
+      <li><kbd>Mouse</kbd> look, <kbd>Click</kbd> or <kbd>F</kbd> laser eyes (hold)</li>
+      <li><kbd>Space</kbd> jump, press again in the air to flap</li>
+      <li><kbd>E</kbd> hold near a dog to train it, then ride it</li>
+      <li><kbd>T</kbd> turn into a T-Rex when the meter is full</li>
+      <li><kbd>M</kbd> sound on or off, <kbd>Esc</kbd> free the mouse</li>
+    </ul>
+    <ul class="touchonly">
+      <li>Left stick walks. Drag anywhere else to look.</li>
+      <li>Hold <b>ZAP</b> for laser eyes. <b>JUMP</b> twice to flap.</li>
+      <li>Hold <b>DOG</b> next to a dog to train it, tap to ride.</li>
+      <li><b>REX</b> lights up when the meter is full.</li>
+    </ul>
+    <div><button id="play">PLAY</button></div>
+    <p class="foot">Prototype build. <a href="https://chickengpt.net">chickengpt.net</a> &middot; a Lotion Studios LLC property</p>
+  </div>
+</div>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

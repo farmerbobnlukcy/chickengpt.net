@@ -1,0 +1,65 @@
+// Tiny synthesized sound kit. Nothing to download.
+let ctx = null, master = null, laser = null, on = true;
+
+export function initAudio() {
+  try {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      master = ctx.createGain(); master.gain.value = 0.35; master.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+  } catch (e) { ctx = null; }
+}
+export function toggleSound() { on = !on; if (master) master.gain.value = on ? 0.35 : 0; return on; }
+
+function tone(type, f0, f1, dur, vol = 0.5, delay = 0) {
+  if (!ctx || !on || ctx.state !== 'running') return;
+  const t = ctx.currentTime + delay;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+}
+function noise(dur, vol = 0.5, freq = 1200, delay = 0) {
+  if (!ctx || !on || ctx.state !== 'running') return;
+  const t = ctx.currentTime + delay;
+  const n = Math.floor(ctx.sampleRate * dur), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = ctx.createBufferSource(); s.buffer = b;
+  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq;
+  const g = ctx.createGain(); g.gain.value = vol;
+  s.connect(f); f.connect(g); g.connect(master); s.start(t);
+}
+
+export const sfx = {
+  laser(active, rex) {
+    if (!ctx) return;
+    if (active && on && !laser && ctx.state === 'running') {
+      const o = ctx.createOscillator(), l = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = rex ? 110 : 520;
+      l.frequency.value = 28; lg.gain.value = rex ? 30 : 120;
+      l.connect(lg); lg.connect(o.frequency);
+      g.gain.value = 0.12; o.connect(g); g.connect(master); o.start(); l.start();
+      laser = { o, l, g };
+    } else if ((!active || !on) && laser) {
+      const L = laser; laser = null;
+      L.g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+      setTimeout(() => { try { L.o.stop(); L.l.stop(); } catch (e) {} }, 150);
+    }
+  },
+  pop() { noise(0.25, 0.6, 2500); tone('square', 600, 120, 0.2, 0.25); },
+  poof() { noise(0.4, 0.5, 900); },
+  boom() { noise(0.8, 0.9, 500); tone('sine', 120, 40, 0.6, 0.6); },
+  clang() { tone('square', 900, 300, 0.25, 0.25); tone('triangle', 1300, 500, 0.3, 0.2, 0.03); noise(0.15, 0.3, 4000); },
+  cluck() { tone('square', 700, 450, 0.08, 0.2); tone('square', 900, 500, 0.1, 0.2, 0.1); },
+  bark() { tone('sawtooth', 380, 160, 0.12, 0.35); noise(0.08, 0.2, 1500); },
+  meow() { tone('triangle', 500, 900, 0.18, 0.25); tone('triangle', 900, 400, 0.25, 0.25, 0.18); },
+  scream() { tone('sawtooth', 700, 1100, 0.35, 0.15); },
+  honk() { tone('square', 330, 320, 0.25, 0.3); tone('square', 415, 410, 0.25, 0.25); },
+  jump() { tone('square', 300, 700, 0.12, 0.15); },
+  flap() { noise(0.1, 0.25, 700); },
+  stomp() { tone('sine', 90, 35, 0.3, 0.7); noise(0.2, 0.4, 300); },
+  roar() { tone('sawtooth', 140, 55, 1.4, 0.5); tone('sawtooth', 210, 70, 1.2, 0.3); noise(1.3, 0.5, 600); },
+  ding() { tone('sine', 880, 880, 0.15, 0.3); tone('sine', 1320, 1320, 0.25, 0.3, 0.12); },
+};
