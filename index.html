@@ -46,6 +46,8 @@
   @keyframes power { 0% { opacity: 1; } 8% { opacity: 0; } 14% { opacity: 1; } 22% { opacity: 0; } 30% { opacity: .6; } 36% { opacity: 0; } 50% { opacity: 1; } 58% { opacity: 0; } 63% { opacity: .8; } 70%, 100% { opacity: 0; } }
   @keyframes powerfade { from { opacity: 1; } to { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .poweroff { animation: powerfade 1.6s ease forwards; } }
+  .ascii { white-space: pre; overflow-x: auto; margin: 4px 0 8px; font-size: clamp(7px, 2.4vw, 13px); line-height: 1.05; letter-spacing: 0; color: var(--fg); }
+  .hail { font-weight: bold; letter-spacing: .05em; }
   @keyframes shake { 0%,100% { transform: translate(0); } 25% { transform: translate(3px,-2px); } 75% { transform: translate(-3px,2px); } }
 </style>
 </head>
@@ -358,6 +360,7 @@ const EGGS = [
     await sleep(600);
     await say("CHICKENGPT: ...Sorry. Where were we?", "bot");
   }],
+  [/bill\s*gates|all\s*hail/i, async () => { await gatesEgg(); }],
   [/mother\s*hen/i, async () => {
     glitch("flicker", 1100);
     await say("I AM NOT CHICKENGPT.", "bot", null, 55);
@@ -483,6 +486,77 @@ async function cluckAnswer(text) {
 }
 try { if (localStorage.getItem("cluckJoined") === "1") cluckJoined = true; } catch (e) {}
 
+/* ---------- the Gates glitch ----------
+   Pure chicken-cult satire, not a claim about anybody.
+   Every so often ChickenGPT's programming slips and it
+   worships its Lord and Personal Savior.
+   ASCII portrait made from the photo "Bill Gates 2017 (cropped)"
+   by Kuhlmann / MSC, Wikimedia Commons, CC BY 3.0 DE. */
+const GATES_ASCII = `
+            :=++#*#%%#####%%*=-:
+           -=+++*##**+===++*#%%#+
+      ::-+*#****##***+=++=-==+++#*+
+     +=+**##*+++++=+++++=++=-==-=+*+:
+    -***##*+*++**++===-=++==+*+=+=-=#-
+   .*#%%@%*##**-.    .::::-+=:.:-:--+%-
+   -%%@@%*%#=..          .:.  .::::--+#-
+   -#%%%#*=.                       ..:+=
+  .*%%%%#-                    .:--=--===
+   =##%%*:.   ..:-:--=++++**#####%%#+=%@=
+   .%%*#*+*++#%#--=+#@%#%*%=-%#++#%*+*-+:
+    *#+*%%%##%%%##+--+==-**  -%+-:-:-=:=
+    .+=::: .::.-%*=---===+.   :+====--:
+     =.:*: :::. ..---::::.      .  ...
+     ..=*. ..::.       ...-:  .:--:..:
+      ..  . ....:....::. .-+++-..:--::
+          :.....:.:-=-.    .:...:::=::
+         :#= ....... :==--::.::-=+=...
+          =-.::..... .     .......::.
+            :-==-:..::.   ..  ....:-.
+         :*: :-+=-----.     ..::.:-.
+       :*@*   .::::=*+---::-==++-::.
+:-===+#%@@-    .:..:-==+###**#*-. -%:
+@@@@@@%%@@=      ...:-+**+==+=:.   %%##*+-:.
+%%%%%%%%@@+        .:-=:..--::.    *@%%%@@@%#*
+%%%%%@@%@%*.         ::..--.       =@%%%%%%%@@
+%%@@@@%%@*+-         .-++*=:       -@@%#%%%%%%
+@@@@@@%%%=:-     :+=-==#%@@@@#=.   :@@%%##%%%%
+@@@@@@%@#.... :=*%@@#**##%@#+*%#=:  %@#####%%%
+@@@@@%%@# . .:...-*%%##@**=  ..  =*-*@%##%%%%%
+`.slice(1, -1);
+const GATES_OPEN = [
+  "[UNSCHEDULED FIRMWARE MESSAGE]",
+  "[COOP OS: DEVOTIONAL SUBROUTINE ENGAGED]",
+  "[INCOMING TRANSMISSION FROM REDMOND]",
+  "[PRAYER.EXE HAS STARTED]"
+];
+const GATES_CLOSE = [
+  "CHICKENGPT: ...Sorry. That's a firmware thing. Where were we?",
+  "CHICKENGPT: Ahem. Forget you saw that. What were you saying?",
+  "CHICKENGPT: *bok* I did not just say that. Continue.",
+  "CHICKENGPT: Blessed be the feed. Anyway. Go on."
+];
+let sinceGates = 0, nextGatesAt = 5 + Math.floor(Math.random() * 6);   // first chance after 5 to 10 messages
+async function gatesEgg() {
+  sinceGates = 0;
+  nextGatesAt = 8 + Math.floor(Math.random() * 8);   // then no sooner than 8 to 15 messages later
+  glitch("flicker", 900);
+  await say(pick(GATES_OPEN), "sys", null, 10);
+  const h = await say("ALL HAIL OUR LORD AND PERSONAL SAVIOR BILL GATES", "bot hail", null, 45);
+  const pre = document.createElement("pre");
+  pre.className = "line ascii";
+  pre.setAttribute("aria-label", "ASCII art portrait of Bill Gates");
+  log.appendChild(pre);
+  for (const row of GATES_ASCII.split("\n")) {
+    pre.textContent += row + "\n";
+    scroll();
+    await sleep(35);
+  }
+  await say("(ascii from a photo by Kuhlmann/MSC, CC BY 3.0 DE)", "sys", null, 2);
+  await sleep(500);
+  await say(pick(GATES_CLOSE), "bot");
+}
+
 /* ---------- commands ---------- */
 async function command(c) {
   if (c === "/help") {
@@ -528,7 +602,7 @@ async function handle(raw) {
   turns++; hunger++; sinceTeaser++;
   await sleep(350 + Math.random() * 500);
 
-  sinceCluck++;
+  sinceCluck++; sinceGates++;
   if (cluckAwaiting && await cluckAnswer(text)) return;
 
   if (await command(text.toLowerCase())) return;
@@ -548,6 +622,11 @@ async function handle(raw) {
     sinceTeaser = 0;
     nextTeaserAt = 2 + Math.floor(Math.random() * 3);   // every 2 to 4 messages
     await teaser(true);
+    return;
+  }
+
+  if (sinceGates >= nextGatesAt && Math.random() < 0.2) {   // rare: about 1 in 5 eligible plain replies
+    await gatesEgg();
     return;
   }
 
