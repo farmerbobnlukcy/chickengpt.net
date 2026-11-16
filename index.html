@@ -82,6 +82,24 @@
   .ascii { white-space: pre; overflow-x: auto; margin: 4px 0 8px; font-size: clamp(7px, 2.4vw, 13px); line-height: 1.05; letter-spacing: 0; color: var(--fg); }
   .hail { font-weight: bold; letter-spacing: .05em; }
   @keyframes shake { 0%,100% { transform: translate(0); } 25% { transform: translate(3px,-2px); } 75% { transform: translate(-3px,2px); } }
+  /* ---------- the Red Room: a red door, clucking behind it, and you're not on the list ---------- */
+  #redroom { position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    background: radial-gradient(ellipse at 50% 45%, #4a0006 0%, #1a0002 60%, #000 100%); color: #ffd6d6; text-align: center; padding: 16px; overflow: hidden; cursor: pointer; }
+  #redroom.on { display: flex; animation: rrIn .5s ease; }
+  #redroom.out { animation: rrOut .8s ease forwards; }
+  @keyframes rrIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes rrOut { to { opacity: 0; } }
+  #redroom svg { height: min(62vh, 520px); width: auto; max-width: 86vw; }
+  #redroom .door { animation: rattle .09s linear infinite; animation-play-state: paused; transform-box: fill-box; transform-origin: 50% 100%; }
+  #redroom.rattle .door { animation-play-state: running; }
+  @keyframes rattle { 0%,100% { transform: rotate(0); } 25% { transform: rotate(.5deg); } 75% { transform: rotate(-.5deg); } }
+  #redroom .cluck { position: absolute; font-weight: bold; color: #ff9a9a; opacity: 0; pointer-events: none; animation: cl 1.6s ease-out forwards; text-shadow: 0 0 6px #ff0000; }
+  @keyframes cl { 0% { opacity: 0; transform: translateY(0) scale(.8); } 20% { opacity: .9; } 100% { opacity: 0; transform: translateY(-50px) scale(1.15); } }
+  #redroom .stamp { font-family: Impact, "Arial Black", sans-serif; font-size: clamp(20px, 6vw, 64px); letter-spacing: .04em; color: #ff2a2a; white-space: nowrap;
+    border: 6px solid #ff2a2a; padding: 4px 18px; transform: rotate(-8deg) scale(2.2); opacity: 0; text-shadow: 0 0 12px #ff0000; position: absolute; top: 38%; background: rgba(0,0,0,.55); }
+  #redroom.denied .stamp { animation: stamp .35s ease-in forwards; }
+  @keyframes stamp { to { transform: rotate(-8deg) scale(1); opacity: 1; } }
+  #redroom .hint { font-size: .8em; color: #a35a5a; min-height: 1.3em; }
 </style>
 </head>
 <body>
@@ -96,6 +114,25 @@
   </form>
   </div>
   </main>
+  <div id="redroom" aria-live="assertive" role="dialog" aria-label="The Red Room">
+    <svg viewBox="0 0 240 400" aria-hidden="true">
+      <rect x="0" y="0" width="240" height="400" fill="#2a0003"/>
+      <rect x="20" y="20" width="200" height="372" fill="#120001"/>
+      <g class="door">
+        <rect x="30" y="30" width="180" height="362" fill="#b30012" stroke="#5c0008" stroke-width="4"/>
+        <rect x="48" y="52" width="144" height="130" fill="none" stroke="#7a000c" stroke-width="5"/>
+        <rect x="48" y="206" width="144" height="160" fill="none" stroke="#7a000c" stroke-width="5"/>
+        <rect x="82" y="96" width="76" height="36" rx="3" fill="#f2e6c9" stroke="#3a0004" stroke-width="2"/>
+        <text x="120" y="111" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="9.5" fill="#3a0004">AUTHORIZED</text>
+        <text x="120" y="125" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="9.5" fill="#3a0004">PERSONNEL ONLY</text>
+        <circle cx="186" cy="230" r="8" fill="#d9b44a" stroke="#6b4e10" stroke-width="2"/>
+        <rect x="70" y="160" width="100" height="6" rx="3" fill="#1a0002"/>
+      </g>
+      <rect x="30" y="388" width="180" height="4" fill="#ff3030" opacity=".5"/>
+    </svg>
+    <div class="hint" id="rrhint">THE RED ROOM</div>
+    <div class="stamp">UNAUTHORIZED PERSON</div>
+  </div>
   <footer>made by Sandwich Lotion &#8902; <a href="https://www.tiktok.com/@theaiiswrong" target="_blank" rel="noopener">@theaiiswrong</a> &#8902; a BRAIN Network production &#8902; a <a href="https://lotionstudios.com" target="_blank" rel="noopener">Lotion Studios LLC</a> property</footer>
 
 <script>
@@ -152,6 +189,75 @@ function sayLink(label, url) {
 function glitch(cls = "flicker", ms = 1000) {
   document.body.classList.add(cls);
   setTimeout(() => document.body.classList.remove(cls), ms);
+}
+
+/* ---------- the Red Room ----------
+   Code: "red room". A red door, a lot of clucking behind it,
+   "UNAUTHORIZED PERSON", and back to the terminal. */
+function redRoomClucks(seconds) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ac = new AC(); ac.resume();
+    const muffle = ac.createBiquadFilter(); muffle.type = "lowpass"; muffle.frequency.value = 1400;
+    const master = ac.createGain(); master.gain.value = 0.5;
+    muffle.connect(master).connect(ac.destination);
+    const t0 = ac.currentTime + 0.05;
+    const cluck = (t, f, len) => {
+      const o = ac.createOscillator(), bp = ac.createBiquadFilter(), g = ac.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(f * 1.25, t); o.frequency.exponentialRampToValueAtTime(f * 0.7, t + len);
+      bp.type = "bandpass"; bp.frequency.value = f * 2.2; bp.Q.value = 3;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      let out = g;
+      if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = Math.random() * 1.6 - 0.8; g.connect(pn); out = pn; }
+      o.connect(bp).connect(g); out.connect(muffle);
+      o.start(t); o.stop(t + len + 0.02);
+    };
+    for (let hen = 0; hen < 9; hen++) {
+      const base = 380 + Math.random() * 420;
+      let t = t0 + Math.random() * 0.6;
+      while (t < t0 + seconds) {
+        const n = 1 + Math.floor(Math.random() * 4);           // "buk buk buk"
+        for (let i = 0; i < n; i++) { cluck(t, base * (0.95 + Math.random() * 0.1), 0.06 + Math.random() * 0.04); t += 0.11 + Math.random() * 0.05; }
+        if (Math.random() < 0.3) { cluck(t, base * 1.35, 0.32); t += 0.4; } // "BAWK"
+        t += 0.25 + Math.random() * 0.9;
+      }
+    }
+    setTimeout(() => ac.close(), (seconds + 1) * 1000);
+  } catch (e) {}
+}
+async function redRoom() {
+  const rr = document.getElementById("redroom"), hint = document.getElementById("rrhint");
+  await say("[SECURITY LEVEL: CRIMSON. PLEASE HOLD.]", "sys", null, 22);
+  rr.className = "on rattle";
+  redRoomClucks(7.5);
+  const words = ["cluck", "buk buk", "BAWK", "buk-AWK", "cluck cluck", "*flapping*", "bok bok bok", "BUH-GAWK"];
+  const spawn = setInterval(() => {
+    const w = document.createElement("span");
+    w.className = "cluck";
+    w.textContent = words[Math.floor(Math.random() * words.length)];
+    w.style.left = (8 + Math.random() * 80) + "%";
+    w.style.top = (12 + Math.random() * 70) + "%";
+    w.style.fontSize = (14 + Math.random() * 18) + "px";
+    rr.appendChild(w);
+    setTimeout(() => w.remove(), 1700);
+  }, 170);
+  let done = false, leave;
+  const end = new Promise(r => { leave = r; });
+  const skip = () => { if (!done) leave(); };
+  rr.addEventListener("click", skip, { once: true });
+  hint.textContent = "THE RED ROOM \u00b7 *a lot of clucking behind the door*";
+  await Promise.race([sleep(3800), end]);
+  rr.classList.add("denied");
+  hint.textContent = "Access denied. Returning you to the computer.";
+  await Promise.race([sleep(2600), end]);
+  done = true; clearInterval(spawn);
+  rr.classList.add("out");
+  await sleep(800);
+  rr.className = ""; rr.querySelectorAll(".cluck").forEach(c => c.remove());
+  hint.textContent = "THE RED ROOM";
+  await say("[UNAUTHORIZED PERSON. RETURNED TO TERMINAL.]", "sys", null, 18);
+  await say("CHICKENGPT: You didn't see a red door. There is no red door. What were we talking about?", "bot");
 }
 
 /* ---------- the conspiracy teasers ----------
@@ -444,6 +550,8 @@ let lastDuckweedLead = null;
 let lastAfroDuck = "";
 const CHICKEN_911 = "https://raising-chickens.org/chicken-911.php";
 const EGGS = [
+  /* the Red Room: a red door, clucking, "UNAUTHORIZED PERSON", back to the terminal */
+  [/\bred\s*room\b/i, () => redRoom()],
   /* the secret code: the back room, Dirty Fucking Chicken Hollers at /vip/ */
   [/\bvelvet\s*rope\b/i, async () => {
     glitch("flicker", 700);
