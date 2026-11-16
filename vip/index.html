@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Dirty Fucking Chicken Hollers | ChickenGPT</title>
+<script>try { if (sessionStorage.getItem("cgpt_rope") === "1") document.documentElement.classList.add("in"); } catch (e) {}</script>
+<style>
+  :root { --fg: #ffb000; --dim: #a87400; --bg: #0b0700; --neon: #ff3fa4; --neon2: #3ff3ff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #050300; }
+  body {
+    color: var(--fg); font-family: "Courier New", Courier, monospace; font-size: clamp(13px, 1.5vw, 15px); line-height: 1.4;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100vh; height: 100dvh; padding: 20px 16px 8px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 40%, #1a1000 0%, #050300 70%);
+  }
+  .term {
+    width: min(1000px, 100%); height: min(760px, calc(100dvh - 56px));
+    display: flex; flex-direction: column; min-height: 0; position: relative;
+    border: 2px solid var(--dim); border-radius: 6px; background: #0d0014;
+    box-shadow: 0 0 0 6px #140d00, 0 0 0 7px #2a1c00, 0 0 28px rgba(255,63,164,.25), 0 18px 50px rgba(0,0,0,.8);
+    overflow: hidden;
+  }
+  .titlebar {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 3px 10px; background: var(--fg); color: var(--bg);
+    font-weight: bold; font-size: .82em; letter-spacing: .06em; user-select: none;
+  }
+  .titlebar a { color: inherit; text-decoration: none; }
+  .tb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .club { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .sign {
+    margin: 0; padding: 8px 10px 2px; text-align: center; color: #ffe6f4;
+    font-family: Impact, "Arial Black", "Helvetica Neue", sans-serif; font-weight: 900; letter-spacing: .06em;
+    font-size: clamp(17px, 4.2vw, 40px); line-height: 1.05;
+    text-shadow: 0 0 4px #fff, 0 0 10px var(--neon), 0 0 22px var(--neon), 0 0 40px var(--neon);
+    animation: buzz 6s infinite;
+  }
+  .sign .f { display: inline-block; animation: fbuzz 3.7s infinite; }
+  .sub { text-align: center; font-size: .78em; color: var(--neon2); text-shadow: 0 0 6px var(--neon2); letter-spacing: .08em; padding: 0 8px 4px; }
+  @keyframes buzz { 0%, 91%, 100% { opacity: 1; } 92% { opacity: .4; } 93% { opacity: 1; } 95% { opacity: .55; } 96% { opacity: 1; } }
+  @keyframes fbuzz { 0%, 60%, 100% { opacity: 1; } 62% { opacity: .15; } 64% { opacity: 1; } 66% { opacity: .2; } 70% { opacity: 1; } }
+  .stagewrap { position: relative; flex: 1; min-height: 0; overflow: hidden;
+    background: repeating-linear-gradient(90deg, #5c0018 0 6px, #8a0626 6px 16px, #5c0018 16px 28px, #3a000f 28px 36px, #5c0018 36px 40px); }
+  .stagewrap svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .kernel {
+    position: absolute; top: -14px; width: 9px; height: 11px; z-index: 4; pointer-events: none;
+    background: radial-gradient(circle at 40% 35%, #fff2a8, #ffc414 60%, #d98e00);
+    border-radius: 50% 50% 42% 42%; animation: fall linear forwards;
+  }
+  @keyframes fall { to { transform: translateY(var(--drop, 700px)) rotate(540deg); } }
+  .feed { padding: 4px 12px 0; font-size: .86em; min-height: 2.9em; }
+  .feed div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .feed .critic { color: #f4ecd8; }
+  .feed .critic b { color: #c9b98f; }
+  .feed .shout { color: var(--neon2); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 6px 10px; }
+  .controls button, .door button, .controls a {
+    font: inherit; font-weight: bold; letter-spacing: .05em; cursor: pointer; text-decoration: none;
+    background: transparent; color: var(--fg); border: 1px solid var(--fg); padding: 5px 10px; border-radius: 3px;
+  }
+  .controls button:hover, .door button:hover, .controls a:hover { background: var(--fg); color: var(--bg); }
+  .controls .rain { color: #ffd23f; border-color: #ffd23f; }
+  .ticker { border-top: 1px dashed #5a2a5a; overflow: hidden; white-space: nowrap; font-size: .8em; color: #ff9fd0; padding: 4px 0; }
+  .ticker span { display: inline-block; padding-left: 100%; animation: tick 60s linear infinite; }
+  @keyframes tick { to { transform: translateX(-100%); } }
+  footer { width: min(1000px, 100%); padding: 10px 4px 0; font-size: .72em; color: var(--dim); text-align: center; }
+  footer a { color: inherit; }
+
+  /* ---------- the door (shown unless you came in with the password) ---------- */
+  .door {
+    position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; padding: 14px; text-align: center; background: radial-gradient(ellipse at 50% 30%, #2a0030, #08000c 75%);
+    transition: opacity .6s;
+  }
+  html.in .door { display: none; }
+  .door.gone { opacity: 0; pointer-events: none; }
+  .door svg { width: min(360px, 80%); height: auto; max-height: 42%; }
+  .door p { margin: 0; }
+  .door .say { color: #fff3d6; min-height: 1.4em; }
+  .door form { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .door input { font: inherit; font-size: 16px; background: #000; color: #fff3d6; border: 1px solid var(--dim); padding: 5px 8px; width: min(260px, 70vw); }
+  .door .back { color: var(--dim); font-size: .85em; }
+  .door.wrong form { animation: shake .08s linear 8; }
+  .rope { transition: transform .9s ease-in, opacity .9s; transform-box: fill-box; transform-origin: 0 0; }
+  .door.open .rope { transform: rotate(70deg); opacity: 0; }
+  @keyframes shake { 0%,100% { transform: translate(0); } 25% { transform: translate(4px,0); } 75% { transform: translate(-4px,0); } }
+
+  /* ---------- stage animation ---------- */
+  .d-spin  { animation: spin 3.2s ease-in-out infinite; }
+  .d-climb { animation: climb 6s ease-in-out infinite; }
+  .d-hang  { animation: hang 2.6s ease-in-out infinite; }
+  .roast   { animation: roast 2.4s linear infinite; }
+  .sheen   { animation: sheen 2.4s linear infinite; }
+  @keyframes spin {
+    0% { transform: translateY(0) scaleX(1); } 25% { transform: translateY(70px) scaleX(.05); }
+    50% { transform: translateY(140px) scaleX(-1); } 75% { transform: translateY(70px) scaleX(-.05); } 100% { transform: translateY(0) scaleX(1); }
+  }
+  @keyframes climb {
+    0% { transform: translateY(190px) rotate(0); } 40% { transform: translateY(0) rotate(0); }
+    50% { transform: translateY(0) rotate(-14deg); } 58% { transform: translateY(0) scaleX(-1) rotate(-14deg); }
+    85% { transform: translateY(190px) scaleX(-1) rotate(10deg); } 100% { transform: translateY(190px) rotate(0); }
+  }
+  @keyframes hang { 0%, 100% { transform: rotate(165deg); } 50% { transform: rotate(195deg) scaleX(-1); } }
+  @keyframes roast {
+    0% { transform: scaleX(1); } 24% { transform: scaleX(.42); } 25% { transform: scaleX(-.42); }
+    50% { transform: scaleX(-1); } 74% { transform: scaleX(-.42); } 75% { transform: scaleX(.42); } 100% { transform: scaleX(1); }
+  }
+  @keyframes sheen { 0%, 100% { opacity: .75; } 25%, 75% { opacity: .15; } 50% { opacity: .5; } }
+  .steam { animation: steam 2.8s ease-out infinite; opacity: 0; }
+  @keyframes steam { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: .7; } 100% { transform: translateY(-40px); opacity: 0; } }
+  .bob { animation: bob .54s ease-in-out infinite alternate; }
+  @keyframes bob { to { transform: translateY(4px); } }
+  .pen { animation: scribble .35s steps(3) infinite alternate; }
+  @keyframes scribble { 0% { transform: translate(0,0); } 50% { transform: translate(4px,2px); } 100% { transform: translate(-2px,4px); } }
+  .beam-l { transform-origin: 70px 0px; animation: swingL 5s ease-in-out infinite alternate; }
+  .beam-r { transform-origin: 930px 0px; animation: swingR 6s ease-in-out infinite alternate; }
+  @keyframes swingL { from { transform: rotate(-12deg); } to { transform: rotate(22deg); } }
+  @keyframes swingR { from { transform: rotate(12deg); } to { transform: rotate(-24deg); } }
+  .glints { transform-origin: 500px 74px; animation: twirl 4s linear infinite; }
+  @keyframes twirl { to { transform: rotate(360deg); } }
+  .bulb { animation: blink 1s steps(1) infinite; }
+  .bulb.b2 { animation-delay: .5s; }
+  @keyframes blink { 50% { fill: #5a3a00; } }
+  .lift { transition: transform .3s; }
+  .hype .lift { transform: translateY(-14px) rotate(-8deg); }
+  .hot { animation: buzz 3s infinite; }
+  @media (max-width: 600px), (max-height: 500px) {
+    body { padding: 6px 6px 4px; justify-content: flex-start; }
+    .term { flex: 1; height: auto; border-radius: 4px; }
+    .titlebar { font-size: .72em; padding: 2px 8px; }
+    .feed { font-size: .78em; }
+    .controls { gap: 6px; padding: 4px 8px; }
+    .controls button, .controls a { padding: 4px 7px; font-size: .9em; }
+    footer { padding: 5px 4px 0; font-size: .64em; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .d-spin, .d-climb, .d-hang, .roast, .sheen, .bob, .beam-l, .beam-r, .glints { animation-duration: 12s; }
+    .ticker span { animation-duration: 120s; }
+  }
+</style>
+</head>
+<body>
+<main class="term">
+  <div class="titlebar"><span class="tb-name" aria-hidden="true">C:\COOP\VIP\HOLLERS.EXE</span><a href="/" aria-label="Back to the chat">[_] [&#9633;] [x]</a></div>
+  <div class="club">
+    <h1 class="sign">DIRTY <span class="f">FUCKING</span> CHICKEN HOLLERS</h1>
+    <div class="sub">a gentlechicken's club &middot; est. 1966 &middot; B.R.A.I.N. Poultry Division morale program</div>
+
+    <div class="stagewrap" id="stagewrap">
+    <svg id="stage" viewBox="0 0 1000 640" preserveAspectRatio="xMidYMax meet" role="img" aria-label="A cartoon chicken nightclub: three hens and a rotisserie chicken dancing on poles, watched by ducks in tuxedos, truck drivers and a disgraced food critic">
+      <defs>
+        <linearGradient id="chrome" x1="0" x2="1"><stop offset="0" stop-color="#5a5a5a"/><stop offset=".35" stop-color="#f6f6f6"/><stop offset=".6" stop-color="#9a9a9a"/><stop offset="1" stop-color="#333"/></linearGradient>
+        <radialGradient id="roastG" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#f8c96c"/><stop offset=".45" stop-color="#c9772a"/><stop offset="1" stop-color="#6e3510"/></radialGradient>
+        <linearGradient id="beamG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        <linearGradient id="wallG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22002e"/><stop offset="1" stop-color="#0a0010"/></linearGradient>
+        <pattern id="curtain" width="40" height="10" patternUnits="userSpaceOnUse"><rect width="40" height="10" fill="#5c0018"/><rect x="6" width="10" height="10" fill="#8a0626"/><rect x="10" width="3" height="10" fill="#b0183a"/><rect x="28" width="8" height="10" fill="#3a000f"/></pattern>
+        <pattern id="flannel" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#b3261e"/><rect y="4" width="12" height="3" fill="#5e100c" opacity=".85"/><rect x="4" width="3" height="12" fill="#5e100c" opacity=".85"/><rect y="10" width="12" height="1" fill="#f2c94c" opacity=".5"/></pattern>
+        <pattern id="flannel2" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#2456a6"/><rect y="4" width="12" height="3" fill="#0e2350" opacity=".85"/><rect x="4" width="3" height="12" fill="#0e2350" opacity=".85"/><rect y="10" width="12" height="1" fill="#e8e8e8" opacity=".5"/></pattern>
+        <pattern id="mirror" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#777"/><rect width="6" height="6" fill="#ddd"/></pattern>
+
+        <!-- a hen; the pole she holds is at x = 26 -->
+        <symbol id="hen" viewBox="-60 -60 120 120" overflow="visible">
+          <path d="M-34 2 q-22 -26 -10 -36 q4 14 14 18 q-10 -22 4 -30 q2 18 10 22 z" style="fill:var(--wing,#ddd)"/>
+          <g stroke="#f39c12" stroke-width="4" stroke-linecap="round" fill="none"><path d="M-22 26 L-24 48 M-30 48 L-17 48"/><path d="M-6 26 L-2 47 M-8 47 L5 47"/></g>
+          <ellipse cx="-14" cy="10" rx="27" ry="20" style="fill:var(--body,#fff)"/>
+          <path d="M-4 -2 C-4 -14 0 -22 6 -24 L14 -10 C10 -2 4 2 -4 -2Z" style="fill:var(--body,#fff)"/>
+          <circle cx="6" cy="-16" r="12" style="fill:var(--body,#fff)"/>
+          <circle cx="4" cy="-27" r="10" style="fill:var(--puff,none)"/>
+          <path d="M-3 -26 q2 -11 6 -2 q3 -11 7 -1 q4 -9 6 2 z" style="fill:var(--comb,#e0262a)"/>
+          <polygon points="17,-19 27,-15 17,-11" fill="#f39c12"/>
+          <ellipse cx="15" cy="-6" rx="3" ry="5" style="fill:var(--comb,#e0262a)"/>
+          <circle cx="9" cy="-18" r="2.4" fill="#111"/><circle cx="9.8" cy="-18.8" r=".8" fill="#fff"/>
+          <path d="M6 -21 l-2 -3 M8.5 -21.5 l0 -3.5 M11 -21 l2 -3" stroke="#111" stroke-width="1.2"/>
+          <rect x="2" y="-21" width="14" height="5" rx="2" style="fill:var(--shades,none)"/>
+          <path d="M-22 4 q20 -16 48 -10 q-14 12 -44 16 z" style="fill:var(--wing,#ddd)"/>
+        </symbol>
+
+        <!-- a fully cooked rotisserie chicken, skewered through the middle -->
+        <symbol id="roastbird" viewBox="-70 -75 140 130" overflow="visible">
+          <g stroke="#a85a1c" stroke-width="15" stroke-linecap="round" fill="none"><path d="M-18 -30 C-30 -46 -34 -56 -28 -62"/><path d="M18 -30 C30 -46 34 -56 28 -62"/></g>
+          <path d="M-34 -66 l4 -6 l3 5 l3 -6 l3 6 l3 -4 l-2 8 z M22 -66 l4 -6 l3 5 l3 -6 l3 6 l3 -4 l-2 8 z" fill="#fff"/>
+          <path d="M-50 0 C-50 -32 -18 -44 0 -44 C18 -44 50 -32 50 0 C50 28 22 42 0 42 C-22 42 -50 28 -50 0Z" fill="url(#roastG)" stroke="#5a2a0a" stroke-width="2"/>
+          <path d="M-48 4 C-60 -2 -58 18 -44 20 Z M48 4 C60 -2 58 18 44 20 Z" fill="#9a5216"/>
+          <path d="M-26 -40 L26 -40 M-22 -34 L22 -48 M22 -34 L-22 -48" stroke="#f2e2b4" stroke-width="2"/>
+          <g fill="#6e3510" opacity=".55"><ellipse cx="-20" cy="10" rx="6" ry="3"/><ellipse cx="24" cy="-6" rx="5" ry="2.5"/><ellipse cx="8" cy="24" rx="7" ry="3"/><ellipse cx="-30" cy="-14" rx="4" ry="2"/></g>
+          <g fill="#3e6b2a"><circle cx="-8" cy="-18" r="1.6"/><circle cx="14" cy="8" r="1.4"/><circle cx="-26" cy="20" r="1.5"/><circle cx="30" cy="18" r="1.3"/><circle cx="2" cy="2" r="1.2"/></g>
+          <ellipse class="sheen" cx="-18" cy="-16" rx="15" ry="7" fill="#fff" opacity=".6"/>
+        </symbol>
+
+        <!-- a mallard in a tuxedo -->
+        <symbol id="duck" viewBox="-50 -80 100 160" overflow="visible">
+          <path d="M-34 80 L-34 22 C-34 2 -20 -8 0 -8 C20 -8 34 2 34 22 L34 80 Z" fill="#111"/>
+          <path d="M-13 -7 L13 -7 L0 40 Z" fill="#fff"/>
+          <path d="M-13 -7 L0 40 L-20 6 Z M13 -7 L0 40 L20 6 Z" fill="#262626"/>
+          <circle cx="0" cy="18" r="1.6" fill="#111"/><circle cx="0" cy="28" r="1.6" fill="#111"/>
+          <path d="M-11 -6 L0 -1 L-11 4 Z M11 -6 L0 -1 L11 4 Z" fill="#111"/><circle cx="0" cy="-1" r="2.5" fill="#111"/>
+          <ellipse cx="0" cy="-11" rx="13" ry="3.5" fill="#fff"/>
+          <ellipse cx="0" cy="-32" rx="18" ry="20" fill="#1f7a3a"/>
+          <ellipse cx="-6" cy="-40" rx="6" ry="4" fill="#5fd38a" opacity=".5"/>
+          <path d="M5 -30 C22 -33 31 -27 27 -22 C18 -19 8 -21 5 -24 Z" fill="#f2b51b"/>
+          <circle cx="8" cy="-37" r="2.6" fill="#111"/>
+        </symbol>
+
+        <!-- a truck driver -->
+        <symbol id="trucker" viewBox="-50 -80 100 160" overflow="visible">
+          <path d="M-40 80 L-40 22 C-40 4 -24 -6 0 -6 C24 -6 40 4 40 22 L40 80 Z" style="fill:var(--shirt,url(#flannel))"/>
+          <rect x="-7" y="-14" width="14" height="10" style="fill:var(--skin,#e0b48c)"/>
+          <circle cx="0" cy="-30" r="20" style="fill:var(--skin,#e0b48c)"/>
+          <path d="M-21 -36 C-21 -62 21 -62 21 -36 Z" style="fill:var(--cap,#1e5aa8)"/>
+          <path d="M-21 -36 C-12 -44 12 -44 21 -36" stroke="#fff" stroke-width="1" fill="none" opacity=".4"/>
+          <ellipse cx="2" cy="-36" rx="27" ry="5" style="fill:var(--bill,#123a6e)"/>
+          <text x="0" y="-44" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="9" fill="#fff">CH 19</text>
+          <circle cx="-7" cy="-29" r="2.1" fill="#111"/><circle cx="7" cy="-29" r="2.1" fill="#111"/>
+          <path d="M-13 -19 C-6 -26 0 -22 0 -22 C0 -22 6 -26 13 -19 C6 -16 2 -18 0 -19 C-2 -18 -6 -16 -13 -19Z" style="fill:var(--stache,#4a2c14)"/>
+        </symbol>
+      </defs>
+
+      <!-- room -->
+      <rect y="-800" width="1000" height="1440" fill="#22002e"/>
+      <rect width="1000" height="640" fill="url(#wallG)"/>
+      <polygon class="beam-l" points="70,0 30,460 180,460" fill="url(#beamG)" opacity=".55"/>
+      <polygon class="beam-r" points="930,0 820,460 970,460" fill="url(#beamG)" opacity=".55"/>
+      <text x="700" y="92" class="hot" font-family="Impact, 'Arial Black', sans-serif" font-size="22" fill="#ffe6f4" style="text-shadow:0 0 8px #ff3fa4" stroke="#ff3fa4" stroke-width=".6">HOT &amp; READY</text>
+      <text x="220" y="92" font-family="Impact, 'Arial Black', sans-serif" font-size="18" fill="#3ff3ff" opacity=".85">NO PLUCKING</text>
+
+      <!-- disco ball -->
+      <line x1="500" y1="-800" x2="500" y2="50" stroke="#999" stroke-width="2"/>
+      <circle cx="500" cy="74" r="24" fill="url(#mirror)" stroke="#555"/>
+      <g class="glints" fill="#fff"><circle cx="500" cy="20" r="2"/><circle cx="560" cy="90" r="2.5"/><circle cx="430" cy="110" r="2"/><circle cx="520" cy="150" r="1.8"/><circle cx="445" cy="55" r="1.6"/><circle cx="590" cy="40" r="2"/></g>
+
+      <!-- stage -->
+      <polygon points="40,432 960,432 992,472 8,472" fill="#2b1736"/>
+      <rect x="8" y="472" width="984" height="8" fill="#160a1e"/>
+      <g fill="#ffd23f">
+        <circle class="bulb" cx="60" cy="476" r="3"/><circle class="bulb b2" cx="130" cy="476" r="3"/><circle class="bulb" cx="200" cy="476" r="3"/><circle class="bulb b2" cx="270" cy="476" r="3"/><circle class="bulb" cx="340" cy="476" r="3"/><circle class="bulb b2" cx="410" cy="476" r="3"/><circle class="bulb" cx="480" cy="476" r="3"/><circle class="bulb b2" cx="550" cy="476" r="3"/><circle class="bulb" cx="620" cy="476" r="3"/><circle class="bulb b2" cx="690" cy="476" r="3"/><circle class="bulb" cx="760" cy="476" r="3"/><circle class="bulb b2" cx="830" cy="476" r="3"/><circle class="bulb" cx="900" cy="476" r="3"/><circle class="bulb b2" cx="950" cy="476" r="3"/>
+      </g>
+      <g fill="url(#chrome)">
+        <rect x="166" y="-800" width="8" height="1234"/><rect x="386" y="-800" width="8" height="1234"/><rect x="606" y="-800" width="8" height="1234"/><rect x="826" y="-800" width="8" height="1234"/>
+      </g>
+      <g fill="#888"><ellipse cx="170" cy="434" rx="20" ry="5"/><ellipse cx="390" cy="434" rx="20" ry="5"/><ellipse cx="610" cy="434" rx="20" ry="5"/><ellipse cx="830" cy="434" rx="20" ry="5"/></g>
+      <g font-family="'Courier New', monospace" font-weight="bold" font-size="15" fill="#ffd23f" text-anchor="middle">
+        <text x="170" y="458">LADY LEGHORN</text><text x="390" y="458">CINNAMON QUEEN</text><text x="610" y="458">ROXANNE &#183; $4.99</text><text x="830" y="458">SILKIE SMOOTH</text>
+      </g>
+
+      <g id="valance"><rect y="-800" width="1000" height="836" fill="url(#curtain)"/>
+      <path d="M0 36 Q25 54 50 36 Q75 54 100 36 Q125 54 150 36 Q175 54 200 36 Q225 54 250 36 Q275 54 300 36 Q325 54 350 36 Q375 54 400 36 Q425 54 450 36 Q475 54 500 36 Q525 54 550 36 Q575 54 600 36 Q625 54 650 36 Q675 54 700 36 Q725 54 750 36 Q775 54 800 36 Q825 54 850 36 Q875 54 900 36 Q925 54 950 36 Q975 54 1000 36 Z" fill="#8a0626"/></g>
+      <!-- the dancers -->
+      <g transform="translate(170 150)"><g class="d-spin"><g transform="scale(1.25)"><use href="#hen" x="-86" y="-60" width="120" height="120" style="--body:#fbfbf4;--wing:#e4e1d2;--comb:#e0262a"/></g></g></g>
+      <g transform="translate(390 160)"><g class="d-climb"><g transform="scale(1.25)"><use href="#hen" x="-86" y="-60" width="120" height="120" style="--body:#b8661f;--wing:#87420f;--comb:#d81e28"/></g></g></g>
+      <g transform="translate(610 250)" id="roxanne">
+        <g class="roast"><use href="#roastbird" x="-77" y="-82" width="154" height="143"/></g>
+        <rect x="-4" y="-50" width="8" height="16" fill="url(#chrome)"/>
+        <g stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8">
+          <path class="steam" d="M-22 -70 q-6 -8 0 -16 q6 -8 0 -16"/>
+          <path class="steam" style="animation-delay:.9s" d="M14 -72 q-6 -8 0 -16 q6 -8 0 -16"/>
+          <path class="steam" style="animation-delay:1.8s" d="M36 -64 q-6 -8 0 -16 q6 -8 0 -16"/>
+        </g>
+      </g>
+      <g transform="translate(830 132)"><g class="d-hang"><g transform="scale(1.25)"><use href="#hen" x="-86" y="-60" width="120" height="120" style="--body:#f3ead2;--wing:#e3d5b0;--comb:#5a2343;--puff:#f6efdc"/></g></g></g>
+
+      <!-- the back row -->
+      <g id="backrow">
+        <g transform="translate(150 540) scale(.78)"><g class="bob" style="animation-delay:-.1s"><use href="#duck" x="-50" y="-80" width="100" height="160"/></g></g>
+        <g transform="translate(285 540) scale(.78)"><g class="bob" style="animation-delay:-.3s"><use href="#trucker" x="-50" y="-80" width="100" height="160" style="--shirt:url(#flannel2);--cap:#b3261e;--bill:#6e130e;--skin:#8d5a3b;--stache:#1e120a"/></g></g>
+        <g transform="translate(425 540) scale(.78)"><g class="bob" style="animation-delay:-.2s"><use href="#duck" x="-50" y="-80" width="100" height="160"/></g></g>
+        <g transform="translate(575 540) scale(.78)"><g class="bob" style="animation-delay:-.45s"><use href="#trucker" x="-50" y="-80" width="100" height="160" style="--cap:#2f7d32;--bill:#1b4d1e;--skin:#f0c9a5;--stache:#c9c3b6"/></g></g>
+        <g transform="translate(715 540) scale(.78)"><g class="bob" style="animation-delay:-.05s"><use href="#duck" x="-50" y="-80" width="100" height="160"/></g></g>
+        <g transform="translate(860 540) scale(.78)"><g class="bob" style="animation-delay:-.35s"><use href="#trucker" x="-50" y="-80" width="100" height="160" style="--shirt:url(#flannel2);--cap:#222;--bill:#111;--skin:#c48a5e"/></g></g>
+        <rect x="0" y="470" width="1000" height="170" fill="#0a0012" opacity=".5"/>
+      </g>
+
+      <!-- the front row -->
+      <g id="frontrow">
+        <!-- duck in a top hat -->
+        <g transform="translate(75 588)"><g class="bob" style="animation-delay:-.25s">
+          <use href="#duck" x="-50" y="-80" width="100" height="160"/>
+          <g class="lift"><rect x="-13" y="-82" width="26" height="28" fill="#111"/><rect x="-13" y="-60" width="26" height="4" fill="#8b0000"/><rect x="-20" y="-56" width="40" height="5" rx="2" fill="#111"/></g>
+        </g></g>
+        <!-- trucker with coffee -->
+        <g transform="translate(210 590)"><g class="bob" style="animation-delay:-.4s">
+          <use href="#trucker" x="-50" y="-80" width="100" height="160"/>
+          <g class="lift"><rect x="30" y="4" width="16" height="18" rx="2" fill="#eee"/><path d="M46 8 q8 0 8 6 q0 6 -8 6" stroke="#eee" stroke-width="3" fill="none"/><text x="38" y="17" text-anchor="middle" font-size="6" font-family="Arial" font-weight="bold" fill="#b3261e">JOE</text></g>
+        </g></g>
+        <!-- duck with a monocle -->
+        <g transform="translate(345 588)"><g class="bob" style="animation-delay:-.15s">
+          <use href="#duck" x="-50" y="-80" width="100" height="160"/>
+          <circle cx="8" cy="-37" r="6.5" fill="none" stroke="#e2b53c" stroke-width="1.8"/><path d="M13 -33 q6 14 -4 26" stroke="#e2b53c" stroke-width="1" fill="none"/>
+        </g></g>
+        <!-- the disgraced food critic -->
+        <g transform="translate(500 580)" id="critic">
+          <path d="M-40 80 L-40 22 C-40 4 -24 -6 0 -6 C24 -6 40 4 40 22 L40 80 Z" fill="#1b1b1b"/>
+          <path d="M-20 -6 C-10 4 10 4 20 -6 L24 2 C10 12 -10 12 -24 2 Z M10 6 L22 36 L12 38 L4 8 Z" fill="#7a1f5c"/>
+          <rect x="-7" y="-14" width="14" height="10" fill="#e8c4a0"/>
+          <circle cx="0" cy="-30" r="21" fill="#e8c4a0"/>
+          <ellipse cx="-3" cy="-49" rx="23" ry="8" fill="#222" transform="rotate(-8 -3 -49)"/><circle cx="-6" cy="-57" r="3" fill="#222"/>
+          <g stroke="#111" stroke-width="2" fill="#cfe8ff" fill-opacity=".25"><circle cx="-8" cy="-31" r="6"/><circle cx="8" cy="-31" r="6"/></g><path d="M-2 -31 L2 -31" stroke="#111" stroke-width="2"/>
+          <circle cx="-8" cy="-31" r="1.6" fill="#111"/><circle cx="8" cy="-31" r="1.6" fill="#111"/>
+          <path d="M-15 -41 L-3 -38 M15 -41 L3 -38" stroke="#3a2a1a" stroke-width="2.4"/>
+          <path d="M-7 -17 Q0 -22 7 -17" stroke="#6b2f2f" stroke-width="2" fill="none"/>
+          <g transform="rotate(-10)"><rect x="-38" y="8" width="30" height="38" fill="#fffdf2" stroke="#999"/><path d="M-34 18 h22 M-34 25 h22 M-34 32 h18 M-34 39 h20" stroke="#7a8bb0" stroke-width="1"/></g>
+          <g class="pen"><path d="M30 40 C20 34 0 34 -16 28" stroke="#1b1b1b" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="-18" cy="27" r="5" fill="#e8c4a0"/><path d="M-18 27 L-28 18" stroke="#c0392b" stroke-width="2.5"/></g>
+          <rect x="-66" y="40" width="132" height="20" fill="#f4ecd8" stroke="#3a2a1a" stroke-width="1.5" transform="rotate(-3)"/>
+          <text x="0" y="54" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="11" fill="#111" transform="rotate(-3)">FOOD CRITIC (DISGRACED)</text>
+        </g>
+        <!-- trucker -->
+        <g transform="translate(655 590)"><g class="bob" style="animation-delay:-.05s">
+          <use href="#trucker" x="-50" y="-80" width="100" height="160" style="--cap:#f2c94c;--bill:#b8901a;--skin:#6b4226;--stache:#120a05"/>
+          <g class="lift"><rect x="-48" y="2" width="16" height="18" rx="2" fill="#d9e6ff"/><text x="-40" y="15" text-anchor="middle" font-size="6" font-family="Arial" font-weight="bold" fill="#2456a6">I-35</text></g>
+        </g></g>
+        <!-- duck with champagne -->
+        <g transform="translate(790 588)"><g class="bob" style="animation-delay:-.32s">
+          <use href="#duck" x="-50" y="-80" width="100" height="160"/>
+          <g class="lift"><path d="M30 0 L44 0 L38 18 Z" fill="#f7e7a1" stroke="#ddd" stroke-width="1" opacity=".9"/><path d="M38 18 L38 30 M32 30 L44 30" stroke="#ddd" stroke-width="2"/></g>
+        </g></g>
+        <!-- trucker -->
+        <g transform="translate(925 590)"><g class="bob" style="animation-delay:-.2s">
+          <use href="#trucker" x="-50" y="-80" width="100" height="160" style="--cap:#ff6a00;--bill:#a84400;--skin:#f2d0b0;--stache:#8a4b1c"/>
+        </g></g>
+      </g>
+    </svg>
+    </div>
+
+    <div class="feed" aria-live="polite">
+      <div class="critic"><b>FRONT ROW, THE DISGRACED FOOD CRITIC WRITES:</b> <span id="note">"Pole three is fully cooked. Finally, a dancer I'm qualified to review."</span></div>
+      <div class="shout" id="shout">TRUCKER: Breaker one-nine, we got a fully cooked bird on pole three, come back.</div>
+    </div>
+    <div class="controls">
+      <button class="rain" id="rain" type="button">MAKE IT RAIN (CORN)</button>
+      <button id="music" type="button" aria-pressed="false">MUSIC: OFF</button>
+      <a href="/" id="leave">&#9664; BACK TO THE CHAT</a>
+    </div>
+    <div class="ticker" aria-hidden="true"><span>HOUSE RULES: NO PLUCKING &#8902; NO TOUCHING THE TALENT, AND THAT MEANS YOU, FARMER BOB &#8902; DANCERS ARE FREE-RANGE AND PAID IN CORN &#8902; TWO-DRINK MINIMUM, BOTH DRINKS ARE TROUGH WATER &#8902; TRUCKERS: KEEP IT ON CHANNEL 19, NOT THE HOUSE PA &#8902; THE TUXEDO DUCKS HAVE THE BOOTH BY THE POND &#8902; HEN NIGHTS EVERY FRIDAY &#8902; MANAGEMENT IS NOT RESPONSIBLE FOR LOST FEATHERS &#8902; POLE THREE IS FULLY COOKED: PLEASE DO NOT EAT THE TALENT &#8902; THE FOOD CRITIC IS BANNED FROM WRITING ABOUT THE WINGS &#8902;</span></div>
+
+    <!-- the door -->
+    <div class="door" id="door">
+      <svg viewBox="0 0 360 200" aria-hidden="true">
+        <defs><linearGradient id="brass" x1="0" x2="1"><stop offset="0" stop-color="#7a5a10"/><stop offset=".45" stop-color="#ffe08a"/><stop offset="1" stop-color="#7a5a10"/></linearGradient></defs>
+        <g transform="translate(180 92) scale(1.35)"><use href="#hen" x="-60" y="-60" width="120" height="120" style="--body:#f5f2e6;--wing:#dcd6c2;--shades:#111"/></g>
+        <rect x="126" y="96" width="58" height="14" fill="#111" transform="rotate(-8 155 103)"/><text x="155" y="107" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="9" fill="#ffd23f" transform="rotate(-8 155 103)">SECURITY</text>
+        <rect x="40" y="110" width="8" height="80" fill="url(#brass)"/><circle cx="44" cy="108" r="7" fill="url(#brass)"/><ellipse cx="44" cy="192" rx="18" ry="5" fill="url(#brass)"/>
+        <rect x="312" y="110" width="8" height="80" fill="url(#brass)"/><circle cx="316" cy="108" r="7" fill="url(#brass)"/><ellipse cx="316" cy="192" rx="18" ry="5" fill="url(#brass)"/>
+        <path class="rope" d="M44 114 C120 170 240 170 316 114" stroke="#b0102a" stroke-width="9" fill="none" stroke-linecap="round"/>
+      </svg>
+      <p class="sign" style="font-size:clamp(16px,4vw,30px)">DIRTY <span class="f">FUCKING</span> CHICKEN HOLLERS</p>
+      <p class="say" id="bouncer">BOUNCER: Members only. What's the password?</p>
+      <form id="pw" autocomplete="off">
+        <input id="pwin" type="text" aria-label="Password" placeholder="password" autocapitalize="none" spellcheck="false">
+        <button type="submit">ENTER</button>
+      </form>
+      <a class="back" href="/">&#9664; back to the chat</a>
+    </div>
+  </div>
+</main>
+<footer>made by Sandwich Lotion &#8902; <a href="https://www.tiktok.com/@theaiiswrong" target="_blank" rel="noopener">@theaiiswrong</a> &#8902; a BRAIN Network production &#8902; a <a href="https://lotionstudios.com" target="_blank" rel="noopener">Lotion Studios LLC</a> property</footer>
+
+<script>
+/* =========================================================
+   DIRTY FUCKING CHICKEN HOLLERS
+   ChickenGPT's back room. Way in from the chat: type
+   "the velvet rope". Cartoon chickens, all feathers on.
+   ========================================================= */
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const $ = id => document.getElementById(id);
+
+/* ---------- the door ---------- */
+const door = $("door"), pw = $("pw"), pwin = $("pwin"), bouncer = $("bouncer");
+const NOPE = [
+  "BOUNCER: Name's not on the list, pal.",
+  "BOUNCER: Nope. Go back to pecking.",
+  "BOUNCER: Hint: it's the thing I'm standing behind.",
+  "BOUNCER: Still no. I've got all night. I'm nocturnal now."
+];
+let tries = 0;
+const entered = document.documentElement.classList.contains("in");
+if (!entered) setTimeout(() => pwin.focus(), 300);
+pw.addEventListener("submit", e => {
+  e.preventDefault();
+  if (/^\s*(the\s+)?velvet\s+rope[\s.!]*$/i.test(pwin.value)) {
+    try { sessionStorage.setItem("cgpt_rope", "1"); } catch (err) {}
+    bouncer.textContent = "BOUNCER: ...Right this way. Keep your hands to yourself.";
+    door.classList.add("open");
+    setTimeout(() => door.classList.add("gone"), 1000);
+    setTimeout(() => { door.style.display = "none"; }, 1700);
+  } else {
+    bouncer.textContent = NOPE[Math.min(tries++, NOPE.length - 1)];
+    door.classList.remove("wrong"); void door.offsetWidth; door.classList.add("wrong");
+    pwin.value = "";
+  }
+});
+
+/* ---------- the way out ---------- */
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") location.assign("/");
+});
+
+/* ---------- the front row ---------- */
+const NOTES = [
+  "Pole three is fully cooked. Finally, a dancer I'm qualified to review.",
+  "Roxanne has better rotation than my career.",
+  "Lady Leghorn: lean, athletic, free-range. Legal says I can't call her 'tender.'",
+  "Note to self: do NOT ask the bouncer for a side of ranch again.",
+  "Silkie Smooth has been upside down for six minutes. Same, since the review that got me fired.",
+  "The ducks are overdressed. I am underemployed.",
+  "Cinnamon Queen climbs like she's late for the egg count. Three stars.",
+  "Roxanne: $4.99, golden, rotates evenly. Best value on the strip.",
+  "The truckers keep saying 'ten-four.' I believe that's their rating. Mine is two.",
+  "They banned me from writing about the wings. I am writing about the wings."
+];
+const SHOUTS = [
+  "TRUCKER: Breaker one-nine, we got a fully cooked bird on pole three, come back.",
+  "TUXEDO DUCK: Splendid. Simply splendid. Waiter, more pond water.",
+  "TRUCKER: That Leghorn's been on that pole longer than I've been on I-35.",
+  "TUXEDO DUCK: I say... is that one done?",
+  "TRUCKER: Ten-four, good buddy. Make it rain.",
+  "TUXEDO DUCK: Put it on the Mallard account.",
+  "BOUNCER: Nobody touches Roxanne. She's at 165 degrees and that is final.",
+  "TRUCKER: Got my eyes on the Silkie and my log book in the truck.",
+  "TUXEDO DUCK: Monocle, please. I've dropped my monocle again."
+];
+let ni = 0, si = 0;
+setInterval(() => { ni = (ni + 1) % NOTES.length; $("note").textContent = '"' + NOTES[ni] + '"'; }, 6500);
+setInterval(() => { si = (si + 1) % SHOUTS.length; $("shout").textContent = SHOUTS[si]; }, 5200);
+
+/* ---------- make it rain (corn) ---------- */
+const wrap = $("stagewrap"), stage = $("stage");
+let hypeT;
+$("rain").addEventListener("click", () => {
+  const h = wrap.clientHeight + 30;
+  for (let i = 0; i < 46; i++) {
+    const k = document.createElement("span");
+    k.className = "kernel";
+    k.style.left = (Math.random() * 98) + "%";
+    k.style.setProperty("--drop", h + "px");
+    k.style.animationDuration = (1.4 + Math.random() * 1.4) + "s";
+    k.style.animationDelay = (Math.random() * 0.9) + "s";
+    k.addEventListener("animationend", () => k.remove());
+    wrap.appendChild(k);
+  }
+  stage.classList.add("hype");
+  $("shout").textContent = pick([
+    "TRUCKER: It's raining corn in here! Breaker breaker!",
+    "TUXEDO DUCK: Good heavens. Kernels. In THIS economy.",
+    "BOUNCER: Corn only on the stage. No popcorn, we've talked about this."
+  ]);
+  clearTimeout(hypeT);
+  hypeT = setTimeout(() => stage.classList.remove("hype"), 2600);
+});
+
+
+/* ---------- tall phone screens: show more ceiling instead of empty bars ---------- */
+const valance = document.getElementById("valance");
+function fit() {
+  const r = wrap.clientHeight / Math.max(1, wrap.clientWidth);
+  const extra = Math.max(0, Math.min(260, Math.round(1000 * r - 640)));
+  stage.setAttribute("viewBox", `0 ${-extra} 1000 ${640 + extra}`);
+  valance.setAttribute("transform", `translate(0 ${-extra})`);
+}
+fit(); addEventListener("resize", fit);
+
+/* ---------- music: a little club beat, made in the browser ---------- */
+let ac = null, timer = null, nextT = 0, step = 0;
+const BPM = 112, SPB = 60 / BPM / 2;          // eighth notes
+const BASS = [55, 0, 55, 0, 65.4, 0, 49, 0, 55, 0, 55, 82.4, 65.4, 0, 49, 0];
+function kick(t) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15);
+  g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.32);
+}
+let noise = null;
+function hat(t) {
+  if (!noise) { noise = ac.createBuffer(1, ac.sampleRate * 0.1, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = noise; f.type = "highpass"; f.frequency.value = 7000;
+  g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+  s.connect(f).connect(g).connect(ac.destination); s.start(t); s.stop(t + 0.06);
+}
+function bass(t, hz) {
+  const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+  o.type = "square"; o.frequency.value = hz; f.type = "lowpass"; f.frequency.value = 500;
+  g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + SPB * 1.8);
+  o.connect(f).connect(g).connect(ac.destination); o.start(t); o.stop(t + SPB * 2);
+}
+function schedule() {
+  while (nextT < ac.currentTime + 0.15) {
+    if (step % 2 === 0) kick(nextT); else hat(nextT);
+    const b = BASS[step % BASS.length]; if (b) bass(nextT, b);
+    nextT += SPB; step++;
+  }
+}
+$("music").addEventListener("click", e => {
+  const btn = e.currentTarget;
+  if (timer) { clearInterval(timer); timer = null; btn.textContent = "MUSIC: OFF"; btn.setAttribute("aria-pressed", "false"); return; }
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    ac.resume(); nextT = ac.currentTime + 0.05; step = 0;
+    timer = setInterval(schedule, 40);
+    btn.textContent = "MUSIC: ON"; btn.setAttribute("aria-pressed", "true");
+  } catch (err) { btn.textContent = "MUSIC: N/A"; }
+});
+</script>
+</body>
+</html>

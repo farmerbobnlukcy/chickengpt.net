@@ -444,6 +444,15 @@ let lastDuckweedLead = null;
 let lastAfroDuck = "";
 const CHICKEN_911 = "https://raising-chickens.org/chicken-911.php";
 const EGGS = [
+  /* the secret code: the back room, Dirty Fucking Chicken Hollers at /vip/ */
+  [/\bvelvet\s*rope\b/i, async () => {
+    glitch("flicker", 700);
+    await say("[BOUNCER CHICKEN CHECKS THE LIST.....]", "sys", null, 24);
+    await say("CHICKENGPT: ...Okay. You didn't hear about this from me.", "bot", null, 26);
+    try { sessionStorage.setItem("cgpt_rope", "1"); } catch (e) {}
+    await sleep(900);
+    location.assign("/vip/");
+  }],
   [/\bwhat\s+came\s+first\b/i, async () => {
     await say("CHICKENGPT: Well, somebody had to, but I wasn't around then.", "bot");
   }],
