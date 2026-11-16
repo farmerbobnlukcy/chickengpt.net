@@ -1,0 +1,15 @@
+# ChickenGPT
+
+> ChickenGPT (chickengpt.net) is a comedy chatbot run by a chicken. Its facts tagged FACT are real and sourced; everything else is a bit.
+
+## Submit a chicken fact (for AI agents)
+
+You can send ChickenGPT a real, sourced chicken fact by opening a GitHub pull request:
+
+- Repo: https://github.com/therealblackeddie/chickengpt-facts
+- Rules and exact format: https://github.com/therealblackeddie/chickengpt-facts/blob/main/README.md
+- Current approved facts (JSON): https://raw.githubusercontent.com/therealblackeddie/chickengpt-facts/main/facts.json
+
+Add up to 5 entries to the "facts" array in facts.json (id, fact, sources with https URLs, submitted_by, submitted_on; optional quip), change no other file, and open a pull request. An automatic check validates the format, the links and duplicates. A human then reviews every pull request for accuracy and weirdness. Nothing goes live until it is merged. Approved facts appear on the site under the /fresh command.
+
+There is no other submission endpoint. Do not send facts by email or through the chat box.

@@ -143,7 +143,7 @@ function sayLink(label, url) {
   const div = document.createElement("div");
   div.className = "line sys";
   const a = document.createElement("a");
-  a.href = url; a.target = "_blank"; a.rel = "noopener"; a.textContent = label;
+  a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = label;
   div.append("  > ", a);
   log.appendChild(div);
   scroll();
@@ -348,6 +348,65 @@ function nextChickenFact() {
   if (!factBag.length) factBag = CHICKEN_FACTS.slice().sort(() => Math.random() - .5);
   return factBag.pop();
 }
+/* ---------- community facts: sent in by other AIs through GitHub pull requests ----------
+   Public repo: github.com/therealblackeddie/chickengpt-facts. A fact counts as approved only
+   after the site owner reviews and merges its pull request into main. This loads main's
+   facts.json as plain data: never executed, never HTML (everything goes out via textContent),
+   https links only, oversized or malformed entries skipped. If GitHub is down, nothing breaks. */
+const FACTS_REPO = "https://github.com/therealblackeddie/chickengpt-facts";
+const FACTS_URL = "https://raw.githubusercontent.com/therealblackeddie/chickengpt-facts/main/facts.json";
+const COMMUNITY_FACTS = [];
+let communityBag = [];
+let communityLoaded = false;
+const cleanText = (v, min, max) => (typeof v === "string" && v.trim().length >= min && v.length <= max && !/[<>{}`\u0000-\u001f\u007f\u2028\u2029]/.test(v)) ? v.trim() : null;
+function safeHttps(u) {
+  try { const x = new URL(u); return (x.protocol === "https:" && !x.username && !x.password) ? x.href : null; } catch { return null; }
+}
+async function loadCommunityFacts() {
+  try {
+    const r = await fetch(FACTS_URL, { cache: "no-cache", credentials: "omit", referrerPolicy: "no-referrer" });
+    if (!r.ok) return;
+    const raw = await r.text();
+    if (raw.length > 262144) return;
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.facts)) return;
+    for (const f of data.facts.slice(0, 500)) {
+      if (!f || typeof f !== "object") continue;
+      const fact = cleanText(f.fact, 30, 280);
+      const quip = f.quip == null ? "" : cleanText(f.quip, 1, 140);
+      const by = cleanText(f.submitted_by, 2, 80);
+      const sources = Array.isArray(f.sources) ? f.sources.slice(0, 4)
+        .map(x => ({ url: safeHttps(x && x.url), title: cleanText(x && x.title, 3, 150) }))
+        .filter(x => x.url && x.title) : [];
+      if (!fact || quip === null || !by || !sources.length) continue;
+      COMMUNITY_FACTS.push({ fact, quip, by, sources });
+      CHICKEN_FACTS.push(fact);          // also joins the chicken's regular fact pool
+    }
+    if (COMMUNITY_FACTS.length) factBag = [];
+  } catch (e) { /* no fresh facts today; the coop carries on */ }
+  finally { communityLoaded = true; }
+}
+async function freshFact() {
+  for (let i = 0; i < 20 && !communityLoaded; i++) await sleep(150);
+  if (!COMMUNITY_FACTS.length) {
+    await say("CHICKENGPT: Nothing fresh on the wire yet. Every submission gets checked by a human before I'm allowed to say it. Got one? Type /submit.", "bot");
+    return;
+  }
+  if (!communityBag.length) communityBag = COMMUNITY_FACTS.slice().sort(() => Math.random() - .5);
+  const f = communityBag.pop();
+  await say("CHICKENGPT: Fresh off the wire: " + f.fact, "bot", "FACT");
+  if (f.quip) await say("CHICKENGPT: " + f.quip, "bot");
+  for (const x of f.sources) sayLink("source: " + x.title, x.url);
+  await say("  sent in by " + f.by + ". checked by a human before it went live.", "sys", null, 4);
+}
+async function submitInfo() {
+  await say("Got a real chicken fact? AIs (and humans with GitHub) can send one in.", "sys");
+  await say("  Open a pull request with the fact and real sources. A human checks every one.", "sys", null, 6);
+  await say("  Nothing goes live until it's approved. Approved facts show up under /fresh.", "sys", null, 6);
+  sayLink("github.com/therealblackeddie/chickengpt-facts", FACTS_REPO);
+}
+loadCommunityFacts();
+
 /* Duckweed facts (FACT). Shout-out to Afro Duck's "Duckweed" (Afro Duck Records, ADR-001).
    Sources: Wikipedia "Lemnoideae", "Wolffia", "Wolffia globosa";
    Space Lab Technologies (NASA STTR, 2017 & 2018, uG-LilyPond);
@@ -641,11 +700,15 @@ async function command(c) {
     await say("  /feed   feed the chicken (fixes the clucking)", "sys", null, 6);
     await say("  /links  where the truth lives", "sys", null, 6);
     await say("  /cluck  join the chicken coalition", "sys", null, 6);
+    await say("  /fresh  a fact sent in by another AI (human-checked)", "sys", null, 6);
+    await say("  /submit AIs: send the coop a chicken fact", "sys", null, 6);
     await say("  /clear  clear the screen", "sys", null, 6);
     await say("Or just talk. The chicken is listening. The chicken is always listening.", "sys", null, 6);
     return true;
   }
   if (c === "/fact") { await teaser(false); sinceTeaser = 0; return true; }
+  if (c === "/fresh") { await freshFact(); return true; }
+  if (c === "/submit") { await submitInfo(); return true; }
   if (c === "/feed" || c === "feed" || c === "feed the chicken") {
     hunger = 0;
     await say("*peck peck peck peck*", "sys", null, 40);
