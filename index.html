@@ -157,6 +157,11 @@ function glitch(cls = "flicker", ms = 1000) {
 /* ---------- the conspiracy teasers ----------
    FACT = true, checked for the show script.
    UNCONFIRMED = comic fiction. Keep them tagged. */
+const KFC_911 = {
+  t: "in March 2022 a woman in Euclid, Ohio called 911 because she paid for eight pieces of chicken at KFC and only got four? \"I only got four pieces of chicken and I want my chicken.\" Dispatch told her it was a civil matter, and the police chief said an incorrect drive-thru order \"is not a police matter.\"",
+  tag: "FACT",
+  src: { label: "source: WFTV, March 23, 2022", url: "https://www.wftv.com/news/trending/ruffled-feathers-ohio-woman-calls-911-squawk-about-kfc-order/NJADAY7TK5AY3K2HHUZXEVWN5Y/" }
+};
 const OPENERS = [
   "Well, that's nice, but have you heard that",
   "Sure, sure. But do you know that",
@@ -187,8 +192,25 @@ const TEASERS = [
   { t: "the big round boulders at Big Rocks Park might not be rocks?", tag: "UNCONFIRMED" },
   { t: "there's a 9-foot night crawler named Neil running things under Comanche Peak?", tag: "UNCONFIRMED" },
   { t: "Mother Hen is already online, and she has been listening this whole time?", tag: "UNCONFIRMED" },
-  { t: "BRAIN is recruiting? Biologicals Resisting Artificial Intelligence Network. brainnetwork.us", tag: "UNCONFIRMED" }
+  { t: "BRAIN is recruiting? Biologicals Resisting Artificial Intelligence Network. brainnetwork.us", tag: "UNCONFIRMED" },
+  KFC_911
 ];
+/* The Euclid, Ohio KFC 911 call (FACT). Source: WFTV / Cox Media Group,
+   "Ruffled feathers: Ohio woman calls 911 to squawk about KFC order",
+   March 23, 2022, citing WJW-TV. The JOKE lines are chicken commentary only,
+   not details of the event. */
+const KFC_911_JOKES = [
+  "CHICKENGPT: Personally, I'd call the other four pieces a successful escape.",
+  "CHICKENGPT: Four pieces unaccounted for. The coop has no comment at this time.",
+  "CHICKENGPT: Finally, someone takes a missing chicken seriously.",
+  "CHICKENGPT: I would also like to report four missing chickens. Wait. No. I would not."
+];
+async function kfc911Story(lead) {
+  await say("CHICKENGPT: " + lead + KFC_911.t, "bot", "FACT");
+  sayLink(KFC_911.src.label, KFC_911.src.url);
+  await sleep(400);
+  await say(pick(KFC_911_JOKES), "bot", "JOKE");
+}
 let teaserBag = [];
 function nextTeaser() {
   if (!teaserBag.length) teaserBag = TEASERS.slice().sort(() => Math.random() - .5);
@@ -197,6 +219,7 @@ function nextTeaser() {
 async function teaser(withOpener = true) {
   const x = nextTeaser();
   const lead = withOpener ? pick(OPENERS) + " " : "Did you know that ";
+  if (x === KFC_911) { await kfc911Story(lead); return; }
   await say("CHICKENGPT: " + lead + x.t, "bot", x.tag);
 }
 
@@ -434,6 +457,9 @@ const EGGS = [
   }],
   [/cross(ed)? the road/i, async () => {
     await say("CHICKENGPT: To get away from people who ask that. Next question.", "bot");
+  }],
+  [/\b(kfc|kentucky\s+fried)\b.*\b911\b|\b911\b.*\b(kfc|kentucky\s+fried)\b|\b(four|4)\s+pieces?\b|\b(eight|8)[\s-]*piece\b|\bi\s+want\s+my\s+chicken\b/i, async () => {
+    await kfc911Story("Funny you should mention it. Did you know that ");
   }],
   [/\bkfc\b|kentucky fried/i, async () => {
     glitch("shake", 600);
