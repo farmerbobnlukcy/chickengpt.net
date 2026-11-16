@@ -360,7 +360,19 @@ function nextDuckweedFact() {
 const capFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
 let lastDuckweedLead = null;
 let lastAfroDuck = "";
+const CHICKEN_911 = "https://raising-chickens.org/chicken-911.php";
 const EGGS = [
+  [/\bwhat\s+came\s+first\b/i, async () => {
+    await say("CHICKENGPT: Well, somebody had to, but I wasn't around then.", "bot");
+  }],
+  /* insults and threats against the chicken: off to Chicken 911 */
+  [/\b(f+\s*u+|f\s*you|fu+c*k+\s*(you|u|off|chicken\w*)|stfu|screw\s+(you|u)|piece\s+of\s+(sh\w+|crap|garbage|trash)|go\s+to\s+hell|go\s+die|drop\s+dead|kys)\b|\b(kill|murder|eat|fry|fries|fried|deep[\s-]*fry|cook|roast|grill|bake|choke|strangle|wring|slaughter|butcher|pluck|stab|shoot|behead|decapitate|chop|smash|hurt|beat|punch|kick)\w*\s+(you|u|ya|the\s+chicken|this\s+chicken|chickengpt|your\s+(neck|head|wings?|legs?|eggs?|family|chicks|babies))\b|\b(you'?re|you\s+are|ur)\s+(dinner|lunch|supper|nuggets?|soup|stupid|dumb|an?\s+idiot|trash|garbage|useless|worthless)\b|\b(stupid|dumb|ugly|worthless|useless)\s+(chicken|bird|hen|bot)\b|\bi\s+hate\s+(you|u|chickens?)\b/i, async () => {
+    glitch("shake", 800);
+    await say("CHICKENGPT: I'm calling Chicken 911 on you.", "bot", null, 30);
+    await say("[DIALING CHICKEN 911...]", "sys", null, 20);
+    await sleep(1500);
+    location.assign(CHICKEN_911);
+  }],
   [/duck[\s_.-]*weed|wolffia|water[\s_.-]*meal|water[\s_.-]*lentil/i, async () => {
     let lead = pick(DUCKWEED_LEADS);
     if (lead === lastDuckweedLead) lead = pick(DUCKWEED_LEADS);
@@ -380,12 +392,12 @@ const EGGS = [
     }
     await say("CHICKENGPT: " + r, "bot");
   }],
-  [/this\W*is\W*farmer\W*bob/i, async () => {
+  [/this\W*is\W*farmer\W*bob|\bi(\W*m|\W+am)\W+farmer\W*bob/i, async () => {
     await say("[POWER FAILURE IN THE COOP]", "sys", null, 6);
     document.documentElement.classList.add("powering");
     document.body.classList.add("poweroff");
     await sleep(2000);
-    location.assign("https://raising-chickens.org/chicken-911.php");
+    location.assign(CHICKEN_911);
     await sleep(4000);
     document.body.classList.remove("poweroff");
     document.documentElement.classList.remove("powering");
