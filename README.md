@@ -27,3 +27,7 @@ chicken facts, each with its source link, in seven topics: `?weird`, `?eggs`, `?
 (for example `?hatch all`) lists a whole topic. Vault facts are tagged FACT and carry no jokes;
 the chicken's comedy and conspiracy lore stay in `/fact` and the chat. Asking how long an egg
 takes to hatch gets the day-by-day answer.
+
+## Neil the Nightcrawler
+
+Neil is embedded from the central Neil Worker with `<script src="https://neil.brainnetwork.us/neil.js" defer></script>`. His lines, routines and this site's entry live in the `neil-nightcrawler` repo (`src/data.json`), not here.
