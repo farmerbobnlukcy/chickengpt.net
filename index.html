@@ -52,6 +52,13 @@
   .tag.fic { color: var(--bg); background: var(--fic); }
   .line a { color: var(--fg); }
   form { display: flex; gap: 8px; padding: 10px 16px 12px; border-top: 1px dashed var(--dim); }
+  /* touch menu: tap a command, no keyboard needed */
+  #touch { display: flex; gap: 6px; overflow-x: auto; padding: 7px 16px; border-top: 1px dashed var(--dim); scrollbar-width: thin; scrollbar-color: var(--dim) transparent; -webkit-overflow-scrolling: touch; position: relative; z-index: 7; }
+  #touch button { flex: none; font: inherit; font-size: .82em; color: var(--fg); background: transparent; border: 1px solid var(--dim); border-radius: 2px; padding: 4px 8px; min-height: 30px; cursor: pointer; text-shadow: 0 0 6px rgba(255,176,0,.55); touch-action: manipulation; }
+  #touch button:hover, #touch button:focus-visible { background: var(--fg); color: var(--bg); text-shadow: none; outline: none; }
+  #touch button:disabled { opacity: .4; cursor: default; }
+  #touch button:disabled:hover { background: transparent; color: var(--fg); }
+  .helptable { white-space: pre; overflow-x: auto; }
   form span { padding-top: 2px; }
   #in {
     flex: 1; background: transparent; border: 0; outline: 0; color: #fff3d6;
@@ -67,6 +74,8 @@
     header { padding: 8px 12px; font-size: .9em; }
     #log { padding: 12px; }
     form { padding: 8px 12px 10px; }
+    #touch { padding: 6px 12px; }
+    #touch button { min-height: 34px; font-size: .85em; }
     #in { font-size: 16px; } /* stops iPhone zooming in on tap */
     footer { padding: 6px 4px 0; font-size: .66em; }
   }
@@ -108,6 +117,7 @@
   <div class="screen">
   <header><b>CHICKENGPT</b> v0.1 &nbsp;|&nbsp; coop operating system &nbsp;|&nbsp; <a href="/chicken-simulator/" style="color:inherit">play chicken simulator</a></header>
   <div id="log" aria-live="polite"></div>
+  <nav id="touch" class="busy" aria-label="Quick commands"></nav>
   <form id="f" autocomplete="off">
     <span>&gt;</span>
     <input id="in" type="text" aria-label="Talk to ChickenGPT" placeholder="say something to the chicken" disabled>
@@ -810,19 +820,219 @@ async function gatesEgg() {
 }
 
 /* ---------- commands ---------- */
-async function command(c) {
-  if (c === "/help") {
-    await say("Commands:", "sys");
-    await say("  /fact   something they don't want you to know", "sys", null, 6);
-    await say("  /feed   feed the chicken (fixes the clucking)", "sys", null, 6);
-    await say("  /links  where the truth lives", "sys", null, 6);
-    await say("  /cluck  join the chicken coalition", "sys", null, 6);
-    await say("  /fresh  a fact sent in by another AI (human-checked)", "sys", null, 6);
-    await say("  /submit AIs: send the coop a chicken fact", "sys", null, 6);
-    await say("  /clear  clear the screen", "sys", null, 6);
-    await say("Or just talk. The chicken is listening. The chicken is always listening.", "sys", null, 6);
-    return true;
+
+/* ---------- THE FACT VAULT: verified chicken facts, sorted by topic ----------
+   Every entry is real science with its source. No jokes in here.
+   The chicken's commentary lives outside this list and is never tagged FACT.
+   Commands: ?weird ?eggs ?hatch ?body ?brain ?sounds ?origins ?random, add "all" to list a topic. */
+const SRC = {
+  embryo:  ["Poultry Extension (Univ. of Kentucky): Avian Embryology", "https://poultry.extension.org/articles/poultry-anatomy/avian-embryology/"],
+  female:  ["Poultry Extension: The Female Chicken's Reproductive System", "https://poultry.extension.org/articles/poultry-anatomy/avian-reproductive-female/"],
+  oneday:  ["Poultry Extension: How many eggs can a chicken lay in one day?", "https://poultry.extension.org/articles/poultry-related-youth-programs/how-many-eggs-can-a-chicken-lay-in-one-day/"],
+  make:    ["Poultry Extension: How does a hen make an egg?", "https://poultry.extension.org/articles/poultry-related-youth-programs/how-does-a-hen-make-an-egg/"],
+  rooster: ["Poultry Extension: Do you need a rooster for a hen to lay an egg?", "https://poultry.extension.org/articles/poultry-related-youth-programs/do-you-need-a-rooster-for-a-hen-to-lay-an-egg/"],
+  brown:   ["Poultry Extension: Brown vs. white eggs", "https://poultry.extension.org/articles/poultry-related-youth-programs/what-is-the-difference-between-brown-and-white-eggs/"],
+  colored: ["Poultry Extension: Colored eggs and food safety", "https://poultry.extension.org/articles/food-safety-with-poultry-meat-and-eggs/colored-eggs-and-food-safety/"],
+  bloom:   ["Poultry Extension glossary: Bloom", "https://poultry.extension.org/glossary/bloom/"],
+  blood:   ["Poultry Extension: Blood spot eggs", "https://poultry.extension.org/articles/poultry-anatomy/avian-reproductive-female/blood-spot-eggs/"],
+  dyolk:   ["Hendrix Genetics: Double yolk eggs", "https://layinghens.hendrix-genetics.com/en/articles/double-yolk-eggs/"],
+  abn:     ["Merck Veterinary Manual: Defective or abnormal eggs in poultry", "https://www.merckvetmanual.com/poultry/disorders-of-the-reproductive-system-in-poultry/defective-or-abnormal-eggs-in-poultry"],
+  lash:    ["Rural Veterinary Outreach: Lash eggs, what to know", "https://ruralveterinaryoutreach.org/2025/06/15/lash-eggs-what-to-know/"],
+  intl:    ["Poultry Extension glossary: Internal layer", "https://poultry.extension.org/glossary/internal-layer/"],
+  sexrev:  ["Poultry Extension: Sex reversal in chickens", "https://poultry.extension.org/articles/poultry-anatomy/avian-reproductive-female/sex-reversal-in-chickens-kept-in-small-and-backyard-flocks/"],
+  gyn:     ["Zhao et al., Nature 2010: Somatic sex identity is cell autonomous in the chicken", "https://pubmed.ncbi.nlm.nih.gov/20220842/"],
+  phallus: ["Herrera et al., Current Biology 2013: Phallus reduction during bird evolution", "https://pubmed.ncbi.nlm.nih.gov/23746636/"],
+  sexing:  ["Poultry Extension: Sexing day-old chicks", "https://poultry.extension.org/articles/poultry-management/sexing-day-old-chicks/"],
+  smell:   ["Poultry Extension: How well can poultry smell?", "https://poultry.extension.org/articles/poultry-anatomy/how-well-can-poultry-smell/"],
+  hear:    ["Poultry Extension: How well can poultry hear?", "https://poultry.extension.org/articles/poultry-anatomy/how-well-can-poultry-hear/"],
+  see:     ["Poultry Extension: How well can chickens see?", "https://poultry.extension.org/articles/poultry-anatomy/how-well-can-chickens-see/"],
+  taste:   ["Poultry Extension: How well can poultry taste things?", "https://poultry.extension.org/articles/poultry-anatomy/who-well-can-poultry-taste-things/"],
+  digest:  ["Poultry Extension: Avian Digestive System", "https://poultry.extension.org/articles/poultry-anatomy/avian-digestive-system/"],
+  skel:    ["Poultry Extension: Avian Skeletal System", "https://poultry.extension.org/articles/poultry-anatomy/avian-skeletal-system/"],
+  resp:    ["Poultry Extension: Avian Respiratory System", "https://poultry.extension.org/articles/poultry-anatomy/avian-respiratory-system/"],
+  comb:    ["Poultry Extension glossary: Comb", "https://poultry.extension.org/glossary/comb/"],
+  heat:    ["Poultry Extension: Backyard chickens in extreme summer heat", "https://poultry.extension.org/articles/poultry-management/managing-backyard-chickens-during-extreme-summer-temperatures/"],
+  behave:  ["Poultry Extension: Normal behaviors of chickens", "https://poultry.extension.org/articles/poultry-behavior/normal-behaviors-of-chickens-in-small-and-backyard-poultry-flocks/"],
+  vocal:   ["Poultry Extension: Vocalization of chickens", "https://poultry.extension.org/articles/poultry-behavior/vocalization-of-chickens-in-small-and-backyard-poultry-flocks/"],
+  sleep:   ["Mascetti et al., Behav Brain Res 2004: Monocular sleep in male domestic chicks", "https://pubmed.ncbi.nlm.nih.gov/15265641/"],
+  math:    ["Rugani et al., Proc Biol Sci 2009: Arithmetic in newborn chicks", "https://pubmed.ncbi.nlm.nih.gov/19364746/"],
+  alarm:   ["Karakashian et al., J Comp Psychol 1988: Audience effects on alarm calling in chickens", "https://pubmed.ncbi.nlm.nih.gov/3396311/"],
+  mirror:  ["Hillemacher et al., PLoS One 2023: Roosters do not warn the bird in the mirror", "https://pubmed.ncbi.nlm.nih.gov/37878556/"],
+  ti:      ["Carli & Farabollini, Prog Brain Res 2022: The fear hypothesis and tonic immobility", "https://pubmed.ncbi.nlm.nih.gov/35397896/"],
+  tits:    ["Dutour et al., Anim Cogn 2021: Great tit alarm calls prompt vigilance in chickens", "https://pubmed.ncbi.nlm.nih.gov/33037460/"],
+  trexms:  ["Asara et al., Science 2007: Protein sequences from mastodon and T. rex", "https://pubmed.ncbi.nlm.nih.gov/17431180/"],
+  trexph:  ["Organ et al., Science 2008: Molecular phylogenetics of mastodon and T. rex", "https://pubmed.ncbi.nlm.nih.gov/18436782/"],
+  genomes: ["Wang et al., Cell Res 2020: 863 genomes reveal the origin and domestication of chicken", "https://pubmed.ncbi.nlm.nih.gov/32581344/"],
+  dig:     ["Peters et al., PNAS 2022: The biocultural origins and dispersal of domestic chickens", "https://pubmed.ncbi.nlm.nih.gov/35666876/"]
+};
+
+const FACT_TOPICS = {
+  weird:   "weird but true",
+  eggs:    "how eggs get made",
+  hatch:   "egg to chick, day by day",
+  body:    "chicken anatomy",
+  brain:   "smarter than they look",
+  sounds:  "what the clucking means",
+  origins: "where chickens came from"
+};
+
+const VAULT = [
+  // ---- hatch ----
+  ["hatch", "A chicken egg takes about 21 days to hatch, counted from when incubation starts, not from when the egg was laid.", "embryo"],
+  ["hatch", "A fertile egg sits at 'physiological zero': the embryo waits, not developing, until the egg is kept warm. That's how a hen can lay eggs over several days and still have all the chicks hatch at the same time.", "embryo"],
+  ["hatch", "Below 68°F a chicken embryo doesn't develop. In a fan (forced-air) incubator the target is 99 to 100°F; a still-air incubator runs a little warmer, 100 to 101°F.", "embryo"],
+  ["hatch", "Hatching eggs keep best at about 55°F. A home refrigerator is usually too cold, and hatchability drops once eggs are stored longer than ten days.", "embryo"],
+  ["hatch", "Day 2 of incubation: blood vessels form and the heart begins to beat.", "embryo"],
+  ["hatch", "By day 7 the egg tooth is easy to see, the toes form by day 9, and down covers the body by day 12.", "embryo"],
+  ["hatch", "Incubating eggs should be turned from day 2 to day 18. Without an automatic turner, chicken eggs need at least three turns a day.", "embryo"],
+  ["hatch", "Day 14: the embryo turns to point its head at the air cell. Day 17: its head is tucked under its right wing.", "embryo"],
+  ["hatch", "On days 19 and 20 the chick pulls the yolk sac into its body, so it hatches with the rest of the yolk already inside it.", "embryo"],
+  ["hatch", "Around day 20 the chick breaks into the air space at the big end of the egg and starts breathing with its lungs. That's called internal pipping. Carbon dioxide then builds up in the air space, which pushes the chick to break out.", "embryo"],
+  ["hatch", "The 'egg tooth' is a hard tip on the chick's beak. It uses it to break the shell and cut around it, then loses it shortly after hatching.", "embryo"],
+  ["hatch", "Chicken embryos generally start hearing on day 12 of incubation.", "hear"],
+  // ---- eggs ----
+  ["eggs", "A hen can lay at most one egg a day, and not always every day. Making one egg takes her 24 to 26 hours.", "oneday"],
+  ["eggs", "About 30 to 75 minutes after a hen lays an egg, her ovary releases the next yolk. Ovulation almost never happens after 3 PM, so a hen that lays late in the day skips to the next day.", "female"],
+  ["eggs", "A hen starts out with two ovaries, but only the left one develops. The right one usually shrinks away and doesn't work.", "female"],
+  ["eggs", "Hens don't need a rooster to lay eggs. Without one, the eggs are just infertile and can't become chicks.", "rooster"],
+  ["eggs", "An egg travels down the hen's oviduct small end first, but it's laid large end first.", "make"],
+  ["eggs", "A developing egg spends most of its trip in the shell gland, where the shell and the shell pigments are added.", "make"],
+  ["eggs", "Hens lay in 'clutches': eggs on consecutive days, then a rest of a day or more, then another clutch.", "female"],
+  ["eggs", "Brown and white eggs taste basically the same. Shell color comes from the breed: commercial hens with white feathers and white earlobes lay white eggs, and ones with red feathers and red earlobes lay brown eggs.", "brown"],
+  ["eggs", "Blue and green eggs, like the blue ones Araucana hens lay, come from the breed's genes.", "colored"],
+  ["eggs", "A fresh egg has a moist coating called the bloom, or cuticle. It partly seals the shell's pores to keep bacteria out.", "bloom"],
+  ["eggs", "The red speck in a 'blood spot' egg is blood, not a chick embryo. It doesn't make the egg less safe or less nutritious.", "blood"],
+  ["eggs", "Double-yolk eggs happen when a hen's ovary releases more than one yolk at once. They're more common in young hens just starting to lay, before their ovulation settles into a pattern.", "dyolk"],
+  ["eggs", "Most ridged, 'slab-sided', soft-shelled or double-shelled eggs come from two eggs colliding in the shell gland, when a yolk is released too soon after the one before it.", "abn"],
+  ["eggs", "A hen moves 47 percent of her body calcium to make one eggshell, drawing on special 'medullary' bones as a calcium store.", "skel"],
+  // ---- weird ----
+  ["weird", "A 'lash egg' isn't an egg. It's a lump of hardened pus from an infected oviduct (salpingitis), with layers like an onion when cut open. It's caused by bacterial or viral infection, not by the oviduct shedding normally.", "lash"],
+  ["weird", "Sometimes the oviduct misses a yolk and it drops into the hen's body cavity. That's 'internal laying'. The yolk is usually absorbed, but when it happens too often the yolks build up and get infected.", "intl"],
+  ["weird", "Half-male, half-female chickens exist. These rare 'gynandromorphs' look male on one side and female on the other. A 2010 study of three of them found they really are a mix of male and female cells.", "gyn"],
+  ["weird", "A hen can start turning into a rooster. When disease damages her working left ovary, the right side can grow an 'ovotestis' that makes male hormones, and she grows male features. A few have been reported to make semen, but most never lay eggs or father chicks.", "sexrev"],
+  ["weird", "Roosters don't have a penis. Only about 3% of birds still have one. Chicken embryos start growing one, then a gene signal called Bmp4 makes those cells die off.", "phallus"],
+  ["weird", "A rooster's testes are inside his body, which is why sexing day-old chicks is hard. 'Vent sexing' was developed in Japan and reached North American farms in the 1930s.", "sexing"],
+  ["weird", "Hens can crow. Both sexes are able to; usually only the rooster does.", "sexrev"],
+  ["weird", "Chicks can pick up a taste for a smell before they hatch. Embryos exposed to strawberry scent from day 15 of incubation hatched into chicks that preferred strawberry-scented shavings.", "smell"],
+  ["weird", "Chickens take dust baths: rolling in dirt to clean parasites, dead skin and extra preening oil out of their feathers.", "behave"],
+  // ---- body ----
+  ["body", "Chickens have no teeth. The gizzard, a muscular 'mechanical stomach', does the grinding.", "digest"],
+  ["body", "Swallowed food and water wait in the crop, a pouch off the esophagus in the neck, outside the body cavity, before moving on.", "digest"],
+  ["body", "Some chicken bones are hollow and are part of the breathing system. These 'pneumatic' bones include the skull, the upper wing bone and the keel.", "skel"],
+  ["body", "Chicken lungs are small, fixed to the ribs, and don't expand. Air flows through them in one direction, pushed by air sacs that fill much of the chest and belly.", "resp"],
+  ["body", "Chickens have no ear flaps. Each ear opening is covered by a tuft of feathers that protects it without muffling sound.", "hear"],
+  ["body", "Chickens have taste buds on the tongue and the floor of the mouth, and they taste things dissolved in water better than things mixed into dry feed.", "taste"],
+  ["body", "Chickens have nostrils, but their sense of smell is only moderate. Kiwis and vultures are the bird world's sniffers.", "smell"],
+  ["body", "With eyes on the sides of the head, chickens get a wide view for spotting predators. They can't move their eyes much in the sockets, so they move their whole head.", "see"],
+  ["body", "Chicks reach peak sensitivity to visual detail within 48 hours of hatching. Kittens, monkeys and human babies take weeks or months.", "see"],
+  ["body", "The comb is mostly for display, but it also helps cool the bird in hot weather.", "comb"],
+  ["body", "A hot hen pants, and she may hold her wings away from her body to lose heat through the bare skin under them.", "heat"],
+  // ---- brain ----
+  ["brain", "Chicks sometimes sleep with one eye closed and one open. A study tracked this 'monocular sleep' over their first two weeks.", "sleep"],
+  ["brain", "Chicks only three or four days old can keep count. When objects were hidden behind two screens and then moved one at a time between them, chicks went to the screen hiding more.", "math"],
+  ["brain", "Roosters give hawk alarm calls mainly when another chicken is around. Alone, they mostly stay quiet, and a bird of another species doesn't count as an audience.", "alarm"],
+  ["brain", "Roosters don't sound the hawk alarm for their own reflection, even though they fail the classic mirror test. Researchers think they may recognize the bird in the mirror as themselves.", "mirror"],
+  ["brain", "When a held chicken freezes ('tonic immobility'), it's a fear response. It lasts longer after a scare and with eye contact from a predator, and it's shorter the farther away the predator is.", "ti"],
+  ["brain", "Before a chick hatches, it and its mother call back and forth. If the embryo gives a distress call, the hen calls or shifts on the nest, and the embryo goes quiet or gives pleasure calls.", "behave"],
+  // ---- sounds ----
+  ["sounds", "Hens and embryos start calling to each other the day before hatching, more and more often as hatching gets close.", "behave"],
+  ["sounds", "The cackle after a hen lays doesn't attract roosters. It actually gets her less male attention, and researchers think hens use it to fend them off.", "vocal"],
+  ["sounds", "A mother hen teaches chicks what's safe to eat with specific calls. Without a hen, tapping sounds that mimic her pecking get chicks eating.", "hear"],
+  ["sounds", "Chicks that heard recorded hen calls near their feed grew heavier than chicks that didn't.", "hear"],
+  ["sounds", "Chicks were almost as good an audience for a rooster's alarm calls as adult chickens.", "alarm"],
+  ["sounds", "Free-range chickens eavesdrop on wild birds: they got more watchful when they heard great tits' alarm calls than when they heard the same birds' songs.", "tits"],
+  // ---- origins ----
+  ["origins", "Scientists pulled protein sequences out of a 68-million-year-old T. rex bone in 2007.", "trexms"],
+  ["origins", "When those T. rex collagen proteins were compared with living animals, T. rex grouped with the birds.", "trexph"],
+  ["origins", "A study of 863 genomes traced domestic chickens to a red junglefowl subspecies, Gallus gallus spadiceus, which lives mostly in southwestern China, northern Thailand and Myanmar.", "genomes"],
+  ["origins", "The oldest bones that are clearly from tame chickens come from Ban Non Wat in central Thailand, about 1650 to 1250 BC.", "dig"],
+  ["origins", "Chickens reached Ethiopia and Mediterranean Europe by about 800 BC. Researchers think rice and millet farming first drew junglefowl into living alongside people.", "dig"]
+].map(([topic, text, src]) => ({ topic, text, src: SRC[src] }));
+
+const vaultBags = {};
+function nextVaultFact(topic) {
+  const key = topic || "all";
+  if (!vaultBags[key] || !vaultBags[key].length) {
+    vaultBags[key] = VAULT.filter(f => !topic || f.topic === topic).sort(() => Math.random() - .5);
   }
+  return vaultBags[key].pop();
+}
+
+async function vaultFact(topic) {
+  const f = nextVaultFact(topic);
+  await say("[" + f.topic.toUpperCase() + "] " + f.text, "bot", "FACT");
+  sayLink("source: " + f.src[0], f.src[1]);
+}
+
+async function vaultList(topic) {
+  const list = VAULT.filter(f => f.topic === topic);
+  await say("[" + topic.toUpperCase() + "] " + FACT_TOPICS[topic] + ": " + list.length + " verified facts", "sys", null, 6);
+  for (const f of list) {
+    await say("- " + f.text, "bot", "FACT", 2);
+    sayLink("source: " + f.src[0], f.src[1]);
+  }
+}
+
+const HELP_ROWS = [
+  ["help  or  ?", "this menu"],
+  ["?weird", "weird but true"],
+  ["?eggs", "how eggs get made"],
+  ["?hatch", "egg to chick in 21 days"],
+  ["?body", "chicken anatomy"],
+  ["?brain", "chicken smarts"],
+  ["?sounds", "what clucks mean"],
+  ["?origins", "T. rex to junglefowl"],
+  ["?random", "any verified fact"],
+  ["?weird all", "every fact in a topic"],
+  ["/fact", "the conspiracy desk"],
+  ["/fresh", "a fact from another AI"],
+  ["/submit", "AIs: send the coop a fact"],
+  ["/feed", "feed the chicken"],
+  ["/cluck", "join the coalition"],
+  ["/links", "where the truth lives"],
+  ["/clear", "clear the screen"]
+];
+
+async function showHelp() {
+  await say("CHICKENGPT HELP  (" + VAULT.length + " verified facts in the vault)", "sys", null, 4);
+  await say(HELP_ROWS.map(([c, d]) => " " + c.padEnd(12) + d).join("\n"), "sys helptable", null, 1);
+  await say("?topic facts are real, with a source link. /fact is the chicken's conspiracy desk: some true, some tagged FICTION.", "sys", null, 4);
+  await say("No keyboard? Tap the buttons under the screen.", "sys", null, 4);
+  await say("Or just talk. The chicken is listening. The chicken is always listening.", "sys", null, 4);
+}
+
+async function hatchAnswer() {
+  await say("CHICKENGPT: 21 days. But the clock starts when the egg is kept warm, not when it's laid.", "bot");
+  await say("Day 2 heart beats | day 12 starts hearing | day 18 stop turning | day 20 breathes in the air cell | day 21 hatch", "bot", "FACT", 6);
+  sayLink("source: " + SRC.embryo[0], SRC.embryo[1]);
+  sayLink("source: " + SRC.hear[0], SRC.hear[1]);
+  await say("More: type ?hatch", "sys", null, 6);
+}
+
+/* help aliases, ?topic shortcuts and the hatch question. Returns true if handled. */
+async function vaultCommand(c) {
+  c = c.replace(/\s+/g, " ").replace(/[.!]+$/, "").trim();
+  if (/^(help|\/help|\?help|\?|\/\?|menu|\/menu|\?menu|commands|\/commands)$/.test(c)) { await showHelp(); return true; }
+  if (/^[?\/]?(random|sci|science|verified)$/.test(c)) { await vaultFact(null); return true; }
+  const m = c.match(/^[?\/]?(weird|eggs?|hatch(?:ing)?|body|brains?|sounds?|origins?)(?: (?:chicken )?facts?)?( all| list)?$/);
+  if (m && (c[0] === "?" || c[0] === "/" || /facts?$|all$|list$/.test(c))) {
+    const norm = { egg: "eggs", hatching: "hatch", brains: "brain", sound: "sounds", origin: "origins" };
+    const topic = norm[m[1]] || m[1];
+    if (FACT_TOPICS[topic]) {
+      if (m[2]) await vaultList(topic); else await vaultFact(topic);
+      return true;
+    }
+  }
+  if (/^weird chicken facts?$/.test(c)) { await vaultFact("weird"); return true; }
+  if (/(how (many days|long)|what day).*(hatch|incubat)|(hatch|incubat).*(how (many days|long))/.test(c)) { await hatchAnswer(); return true; }
+  return false;
+}
+
+/* ---------- touch menu ---------- */
+const TOUCH = ["?help", "?weird", "?eggs", "?hatch", "?body", "?brain", "?sounds", "?origins", "?random", "/fact", "/fresh", "/feed", "/cluck", "/links", "/clear"];
+
+async function command(c) {
+  if (await vaultCommand(c)) return true;
   if (c === "/fact") { await teaser(false); sinceTeaser = 0; return true; }
   if (c === "/fresh") { await freshFact(); return true; }
   if (c === "/submit") { await submitInfo(); return true; }
@@ -893,16 +1103,31 @@ async function handle(raw) {
   if (hunger === 9) await say("(ChickenGPT is getting hungry. Type /feed.)", "sys", null, 8);
 }
 
-form.addEventListener("submit", async e => {
+const touch = document.getElementById("touch");
+function setBusy(b) {
+  input.disabled = b;
+  touch.classList.toggle("busy", b);
+  for (const btn of touch.querySelectorAll("button")) btn.disabled = b;
+}
+async function run(v, tapped = false) {
+  if (input.disabled) return;
+  setBusy(true);
+  try { await handle(v); } finally { setBusy(false); }
+  if (!tapped) input.focus();   // taps don't pop the phone keyboard
+}
+form.addEventListener("submit", e => {
   e.preventDefault();
   if (input.disabled) return;
   const v = input.value;
   input.value = "";
-  input.disabled = true;
-  await handle(v);
-  input.disabled = false;
-  input.focus();
+  run(v);
 });
+for (const cmd of TOUCH) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = cmd; b.disabled = true;
+  b.addEventListener("click", () => run(cmd, true));
+  touch.appendChild(b);
+}
 
 /* ---------- boot ---------- */
 (async () => {
@@ -911,11 +1136,11 @@ form.addEventListener("submit", async e => {
   await say("Loading feed.............. OK", "sys", null, 20);
   await say("Calibrating sideways eyes.. OK", "sys", null, 20);
   await say("Scanning for Farmer Bob.... NOT DETECTED (yet)", "sys", null, 20);
-  await say("Type /help if you're lost. Chickens are always lost.", "sys", null, 8);
+  await say("Type help or ? if you're lost, or tap a button below the screen. Chickens are always lost.", "sys", null, 8);
   await sleep(400);
   await say("CHICKENGPT: Hello. I am ChickenGPT. What is troubling you today?", "bot");
-  input.disabled = false;
-  input.focus();
+  setBusy(false);
+  if (!matchMedia("(pointer: coarse)").matches) input.focus();
 })();
 </script>
 </body>

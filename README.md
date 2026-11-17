@@ -17,3 +17,13 @@ repo's `main` branch `facts.json` at page load (as data only), so a merged fact 
 no redeploy, usually within about 5 minutes (GitHub's raw file cache). Commands: `/fresh`
 shows one, `/submit` explains how to send one. Approved facts also join the regular fact pool.
 `llms.txt` tells AI agents where to submit.
+
+## Help menu and the fact vault
+
+`help`, `/help`, `?help` or `?` prints the command table. A tap bar under the screen runs the
+common commands without a keyboard. The fact vault (`VAULT` in `index.html`) holds verified
+chicken facts, each with its source link, in seven topics: `?weird`, `?eggs`, `?hatch`,
+`?body`, `?brain`, `?sounds`, `?origins`. `?random` picks from all of them, and adding `all`
+(for example `?hatch all`) lists a whole topic. Vault facts are tagged FACT and carry no jokes;
+the chicken's comedy and conspiracy lore stay in `/fact` and the chat. Asking how long an egg
+takes to hatch gets the day-by-day answer.
