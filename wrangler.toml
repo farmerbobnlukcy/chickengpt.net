@@ -1,10 +1,11 @@
-name = "proud-meadow-d0e3"
+name = "chickengpt-net"
 compatibility_date = "2026-10-30"
-workers_dev = false
+# Cloudflare account: farmerbobnlukcy@gmail.com
+account_id = "4c69c392019bde0276fdec9eb2704579"
+workers_dev = true
 routes = [
   { pattern = "chickengpt.net", custom_domain = true },
-  { pattern = "www.chickengpt.net", custom_domain = true }
+  { pattern = "www.chickengpt.net", custom_domain = true },
 ]
-
 [assets]
 directory = "."

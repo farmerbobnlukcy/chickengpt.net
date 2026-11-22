@@ -1,5 +1,17 @@
 # chickengpt.net
 
+Cloudflare Worker `chickengpt-net` in the farmerbobnlukcy@gmail.com Cloudflare account.
+
+Serves: chickengpt.net, www.chickengpt.net
+
+Deploy: `npx wrangler deploy`
+
+Exported from Cloudflare on 2026-11-22. GoDaddy is the registrar; DNS is on Cloudflare.
+
+---
+
+# chickengpt.net
+
 ChickenGPT site.
 
 Served as a static asset (index.html) by the Cloudflare Worker `proud-meadow-d0e3`.
