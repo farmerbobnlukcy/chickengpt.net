@@ -631,6 +631,10 @@ const EGGS = [
     await sleep(500);
     await say("ACCESS GRANTED. Welcome to the coop, root. You may now lay eggs.", "sys");
   }],
+  /* bash: why you put it in a script instead of bashing your head into the monitor */
+  [/\bbash\b|\b(bash|shell)\s+script/i, async () => {
+    await say("CHICKENGPT: Put it in a bash script so you stop bashing your head into the monitor. Less concussion, more code.", "bot");
+  }],
   [/pine\s*bluff|arsenal|arkansas|\bnctr\b|toxicological|\bcluck\b(?!\s*yes)/i, async () => {
     sinceCluck = 0;
     await cluckPitch();
