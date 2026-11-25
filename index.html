@@ -115,7 +115,7 @@
   <main class="term">
   <div class="titlebar" aria-hidden="true"><span class="tb-name">C:\COOP\CHICKENGPT.EXE</span><span class="tb-btns">[_] [&#9633;] [x]</span></div>
   <div class="screen">
-  <header><b>CHICKENGPT</b> v0.1 &nbsp;|&nbsp; coop operating system &nbsp;|&nbsp; <a href="/chicken-simulator/" style="color:inherit">play chicken simulator</a></header>
+  <header><b>CHICKENGPT</b> v0.1 &nbsp;|&nbsp; coop operating system &nbsp;|&nbsp; <a href="/chicken-simulator/" style="color:inherit">play chicken simulator</a> &nbsp;|&nbsp; <span class="cuts">menu: <a href="/vip/" style="color:inherit">chicken strips</a> &middot; <a href="/vip/" style="color:inherit">tenders</a> &middot; <a href="/vip/" style="color:inherit">drums</a> &middot; <a href="/vip/" style="color:inherit">breasts</a> &middot; <a href="/vip/" style="color:inherit">thighs</a> &middot; <a href="/vip/" style="color:inherit">wings</a></span></header>
   <div id="log" aria-live="polite"></div>
   <nav id="touch" class="busy" aria-label="Quick commands"></nav>
   <form id="f" autocomplete="off">
@@ -191,6 +191,17 @@ function sayLink(label, url) {
   div.className = "line sys";
   const a = document.createElement("a");
   a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = label;
+  div.append("  > ", a);
+  log.appendChild(div);
+  scroll();
+}
+
+/* a same-tab link to the strip club (Dirty Fucking Chicken Hollers at /vip/) */
+function clubLink(label) {
+  const div = document.createElement("div");
+  div.className = "line sys";
+  const a = document.createElement("a");
+  a.href = "/vip/"; a.textContent = label;
   div.append("  > ", a);
   log.appendChild(div);
   scroll();
@@ -671,6 +682,13 @@ const EGGS = [
   [/\bnugget/i, async () => {
     glitch("flicker", 700);
     await say("CHICKENGPT: That word has been reported.", "bot");
+  }],
+  /* chicken cuts: strips, tenders, drums, breasts, thighs, wings. All of that is down at the strip club. */
+  [/\b(chicken\s+)?(strips?|tenders?|tenderloins?|drums?|drumsticks?|breasts?|thighs?|wings?)\b/i, async () => {
+    glitch("flicker", 500);
+    await say("CHICKENGPT: Whoa. We don't serve that here. That kind of meat is down at the strip club.", "bot");
+    await say("[TODAY'S MENU, ALL SERVED AT THE STRIP CLUB:]", "sys", null, 20);
+    for (const w of ["chicken strips", "tenders", "drums", "breasts", "thighs", "wings"]) clubLink(w);
   }]
 ];
 
