@@ -283,11 +283,23 @@ function chickenSay(text, force = false, life = 2.2) {
   if (!text || (!force && chickCD > 0) || ending) return null;
   chickCD = 1.4; return popup(text, null, 'say chick', life, { v: player.pos, dy: player.isRex ? 6.5 : 1.9 });
 }
+let joke = null, cadence = null, sprintT = 0, cadenceCD = rand(20, 35);
 function updateChatter(dt) {
-  chickCD -= dt; if (ending || !started) return;
-  if ((chatterT -= dt) > 0) return;
+  chickCD -= dt; cadenceCD -= dt; if (ending || !started || standoff) return;
+  // the joke: setup, a beat, then the punchline
+  if (joke && (joke.t -= dt) <= 0) { chickenSay(joke.punch, true, 3); joke = null; chatterT = rand(14, 24); return; }
+  // the running cadence: after a few seconds of sprinting, now and then, one line at a time
+  const sprinting = !player.isRex && !player.riding && Math.hypot(player.vel.x, player.vel.z) > 7;
+  sprintT = sprinting ? sprintT + dt : 0;
+  if (cadence) {
+    if ((cadence.t -= dt) <= 0) { chickenSay(D.chicken.cadence[cadence.i++], true, 1.9); cadence.t = 1.9; if (cadence.i >= D.chicken.cadence.length) { cadence = null; cadenceCD = rand(45, 75); chatterT = rand(10, 16); } }
+    return;
+  }
+  if (!joke && sprintT > 2.5 && cadenceCD <= 0) { cadence = { i: 0, t: 0 }; return; }
+  if (joke || (chatterT -= dt) > 0) return;
   chatterT = rand(14, 24);
   const car = entities.find(e => e.type === 'car' && e.alive && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 12);
+  if (!car && Math.random() < 0.35) { if (chickenSay(D.chicken.jokeSetup, false, 2)) joke = { punch: line(D.chicken.jokes), t: 2.2 }; return; }
   chickenSay(line(car ? D.chicken.nearCar : D.chicken.idle));
 }
 
@@ -1199,7 +1211,7 @@ function resetGame() {
   for (const c of cobs) scene.remove(c.m); cobs.length = 0; cornQueue.length = 0;
   for (const L of loot) scene.remove(L.obj); loot.length = 0;
   for (const pp of poops) scene.remove(pp.obj); poops.length = 0; poopT = rand(...QUANTITIES.poop.every);
-  chatterT = rand(9, 15); chickCD = 0; cardHTML = '';
+  chatterT = rand(9, 15); chickCD = 0; cardHTML = ''; joke = null; cadence = null; sprintT = 0; cadenceCD = rand(20, 35);
   if (ending && ending.h) scene.remove(ending.h); ending = null;
   removeTrain(false); trainWait = TQ.firstDelay;
   if (standoff) endStandoff(); standoffCD = 0; for (const r of rockets) scene.remove(r.m); rockets.length = 0;
@@ -1275,6 +1287,7 @@ window.__chicken = {
   // advance the simulation without rendering (headless tests run at ~2 fps)
   tick(sec, step = 1 / 30) { try { for (let t = 0; t < sec; t += step) update(step); } catch (err) { stats.errors++; console.error(err); } },
   spawnTrain: d => spawnTrain(d), get trainState() { return train ? { state: train.state, x: train.x, dir: train.dir, t: train.t } : null; },
+  get chatter() { return { joke: joke && joke.punch, cadence: cadence && cadence.i, chatterT, cadenceCD }; }, setChatter(t, c) { chatterT = t; if (c != null) cadenceCD = c; },
   get standoff() { return standoff ? { phase: standoff.phase, t: standoff.t, laser: standoff.laser } : null; }, get rockets() { return rockets.length; },
   standOnTrack(x = 0) { player.pos.set(x, 0, TRK.z); player.vel.set(0, 0, 0); player.onGround = true; },
   spawnBlackCat() { if (countOf('blackcat') >= QUANTITIES.blackcat.max) return true; const e = spawn('blackcat', new THREE.Vector3(player.pos.x + Math.sin(yaw) * 6, 0, player.pos.z + Math.cos(yaw) * 6)); return !!e; },

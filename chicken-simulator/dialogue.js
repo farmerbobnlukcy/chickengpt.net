@@ -28,6 +28,26 @@ export const DIALOGUE = {
       'My therapist says I should laser less.',
     ],
     // a car drives close by
+    // jokes he tells now and then: the setup, then one punchline
+    jokeSetup: 'Why did the chicken cross the road?',
+    jokes: [
+      'Total world domination.',
+      'To get into the Vatican.',
+      'Street corn.',
+      'Kettle cooked popcorn.',
+      'Because he was being driven by an idiot.',
+      "Wouldn't you like to know.",
+      'Strippin\' chickens.',
+      'To hear the Chicken Hauler Blues by SandwichLotion.',
+      "To go hang out with the Stoned Flies at Cousin Joe Twoshacks' house.",
+    ],
+    // a marching cadence he calls out sometimes while sprinting, one line at a time
+    cadence: [
+      'Foghorn Leghorn is a friend of mine!',
+      "We like drinking Farmer Bob's moonshine!",
+      'Pretty little chicken going cluck cluck cluck!',
+      "When we're done running we're gonna BIGAWWWWK!",
+    ],
     nearCar: ['Can I drive for a little while?', 'Scoot over, I know a shortcut!', 'Nice ride. Shame if a chicken happened to it.'],
     // a human steps in your poop (cartoon cussing, no real swears beyond "damn/hell")
     poopStep: [
