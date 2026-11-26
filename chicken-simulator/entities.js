@@ -90,7 +90,7 @@ export const ENTITIES = {
   track: {
     name: 'Train Track', type: 'prop',
     look: 'Two steel rails on brown wooden ties over a gravel bed, crossing the whole map north of town',
-    behavior: 'Scenery. Stand on it when the train comes through and the train derails.',
+    behavior: 'Step on it and the chicken takes a stand: he stops, faces the train, sings, then laser eyes and wing rockets wreck it.',
     make: makeTrack, z: 69, length: 230, halfWidth: 1.5,
   },
   train: {

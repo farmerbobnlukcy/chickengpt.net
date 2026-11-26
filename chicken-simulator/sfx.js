@@ -73,5 +73,23 @@ export const sfx = {
   plop() { tone('sine', 260, 90, 0.12, 0.25); },
   splat() { noise(0.18, 0.5, 600); tone('sine', 180, 60, 0.15, 0.3); },
   boing() { tone('triangle', 180, 520, 0.25, 0.3); tone('sine', 520, 240, 0.2, 0.15, 0.12); },
+  // the standoff tune: an original 8-bit chug, about 6.4 s. Returns its length in seconds.
+  song() {
+    const F = { D4: 293.7, E4: 329.6, G4: 392, A4: 440, B4: 493.9, C5: 523.3, D5: 587.3, E5: 659.3, G5: 784, A5: 880, A2: 110, E2: 82.4, G2: 98, D3: 146.8 };
+    const q = 0.2; // one eighth note
+    const mel = [['E5',1],['E5',1],['G5',1],['E5',1],['A5',2],['G5',2],['E5',1],['D5',1],['E5',1],['G5',1],['E5',4],
+                 ['E5',1],['E5',1],['G5',1],['E5',1],['A5',2],['G5',2],['D5',1],['E5',1],['D5',1],['B4',1],['A4',4]];
+    let t = 0;
+    for (const [n, len] of mel) { tone('square', F[n], F[n], q * len * 0.9, 0.12, t); t += q * len; }
+    const bass = ['A2','A2','E2','E2','G2','G2','D3','D3'];
+    for (let i = 0; i < 32; i++) {
+      const b = F[bass[Math.floor(i / 4) % bass.length]];
+      tone('triangle', b, b, q * 0.8, 0.28, i * q);
+      noise(0.07, i % 2 ? 0.28 : 0.12, 2600, i * q + q / 2); // the chug
+    }
+    tone('sine', 1800, 1500, 0.5, 0.12, 30 * q); // whistle at the end
+    return 32 * q;
+  },
+  rocket() { noise(0.6, 0.35, 1800); tone('sawtooth', 220, 900, 0.5, 0.12); },
   ding() { tone('sine', 880, 880, 0.15, 0.3); tone('sine', 1320, 1320, 0.25, 0.3, 0.12); },
 };

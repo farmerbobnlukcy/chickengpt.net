@@ -716,8 +716,8 @@ function rayBox(w) {
 }
 let firing = false, aimed = null;
 function updateLaser(dt) {
-  firing = started && !ending && (mouseFire || touchFire || keys.has('KeyF'));
-  const res = pick(); aimed = res.e;
+  firing = started && !ending && (standoff ? standoff.laser : (mouseFire || touchFire || keys.has('KeyF')));
+  const res = standoff && standoff.laser ? { point: standoff.aim.clone(), e: null } : pick(); aimed = res.e;
   $('cross').classList.toggle('on', !!aimed);
   sfx.laser(firing, player.isRex);
   const model = player.isRex ? player.rex : player.chicken, P = model.userData.parts;
@@ -745,7 +745,7 @@ let shake = 0;
 function updatePlayer(dt) {
   const rex = player.isRex, riding = player.riding;
   let ix = 0, iz = 0;
-  if (started) {
+  if (started && !standoff) {
     if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
     ix += stick.x; iz -= stick.y;
@@ -755,12 +755,14 @@ function updatePlayer(dt) {
   const mx = fx * iz + rx * ix, mz = fz * iz + rz * ix;
   const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.95;
   const speed = rex ? (sprint ? 15 : 10) : riding ? (sprint ? 16 : 11) : (sprint ? 8 : 5);
-  const k = 1 - Math.exp(-dt * (player.onGround ? 10 : 2.5));
+  const k = 1 - Math.exp(-dt * (standoff ? 1.6 : player.onGround ? 10 : 2.5)); // the standoff brakes slowly
   if (player.knockCD > 0) player.knockCD -= dt;
   if (player.knockCD <= 0.6) { player.vel.x += (mx * speed - player.vel.x) * k; player.vel.z += (mz * speed - player.vel.z) * k; }
-  if (firing) player.heading = turnTo(player.heading, yaw, dt * 12);
+  if (standoff) player.heading = turnTo(player.heading, standoff.face, dt * 3);
+  else if (firing) player.heading = turnTo(player.heading, yaw, dt * 12);
   else if (il > 0.1) player.heading = turnTo(player.heading, Math.atan2(mx, mz), dt * 10);
   // jump / flap
+  if (standoff) jumpQueued = false;
   if (jumpQueued) {
     jumpQueued = false;
     if (player.onGround) { player.vel.y = rex ? 10 : riding ? 8 : 7.5; player.onGround = false; player.flaps = 0; sfx.jump(); }
@@ -995,7 +997,10 @@ function derailTrain() {
   player.vel.set(-T.dir * 3, 5, 0); player.onGround = false; // a little bounce; the chicken is fine
 }
 function updateTrain(dt) {
-  if (!train) { if ((trainWait -= dt) <= 0) { trainWait = TQ.respawnDelay; if (Math.random() < TQ.spawnChance) spawnTrain(); } return; }
+  standoffCD -= dt; updateRockets(dt);
+  if (!standoff && !train && canStandoff()) startStandoff();
+  if (standoff) updateStandoff(dt);
+  if (!train) { if (standoff) return; if ((trainWait -= dt) <= 0) { trainWait = TQ.respawnDelay; if (Math.random() < TQ.spawnChance) spawnTrain(); } return; }
   const T = train; T.t += dt;
   if (T.state === 'run') {
     T.x += T.dir * TE.speed * dt; placeTrain();
@@ -1023,6 +1028,90 @@ function updateTrain(dt) {
       if (Math.random() < dt * 3) burst(m.position.clone().add(new THREE.Vector3(0, 2, 0)), 1, [0x444444, 0x666666], { g: -2, speed: 0.6, life: 2.5, size: 0.5 });
     }
     if (T.t > TQ.wreckLinger) removeTrain(true);
+  }
+}
+
+// ---------- the standoff: the chicken steps on the tracks, the script takes over, and the train loses ----------
+// brake (slows down, turns to face where the train will come from, callout box + tune) -> the train starts only now
+// -> wait (keeps singing) -> fire (laser eyes + rockets from under the wings) -> done -> control comes back
+let standoff = null, standoffCD = 0;
+const rockets = [];
+function canStandoff() {
+  return started && !ending && !player.isRex && !player.riding && player.onGround && standoffCD <= 0 &&
+    Math.abs(player.pos.z - TRK.z) < TRK.halfWidth && Math.abs(player.pos.x) < TRK.length / 2 - 25;
+}
+function startStandoff() {
+  const dir = player.pos.x > 0 ? 1 : -1; // the train comes from the far end, so it has a long run at him
+  standoff = { phase: 'brake', t: 0, dir, face: Math.atan2(-dir, 0), lineI: 0, lineT: 0, bubble: null, songT: 0, laser: false, aim: new THREE.Vector3() };
+  standoffLine();
+}
+function standoffLine() {
+  const S = standoff, L = D.chicken.standoff;
+  if (S.bubble) S.bubble.life = 0;
+  S.bubble = popup(L[S.lineI++ % L.length], null, 'say chick', 2.1, { v: player.pos, dy: 1.9 }); S.lineT = 2.1;
+}
+function endStandoff() {
+  if (standoff && standoff.bubble) standoff.bubble.life = 0;
+  standoff = null; standoffCD = 25;
+}
+function updateStandoff(dt) {
+  const S = standoff; S.t += dt;
+  if ((S.songT -= dt) <= 0) S.songT = sfx.song();
+  if ((S.phase === 'brake' || S.phase === 'wait') && (S.lineT -= dt) <= 0) standoffLine();
+  yaw = turnTo(yaw, S.face, dt * 2); // the camera swings around behind him
+  if (S.phase === 'brake') {
+    player.pos.z += (TRK.z - player.pos.z) * Math.min(1, dt * 4); player.vel.z *= Math.exp(-dt * 6); // keep him on the rails
+    const still = Math.hypot(player.vel.x, player.vel.z) < 0.3, facing = Math.abs(angDiff(S.face, player.heading)) < 0.15;
+    if ((S.t > 1.2 && still && facing) || S.t > 4) { spawnTrain(S.dir); S.phase = 'wait'; S.t = 0; }
+  } else if (S.phase === 'wait') {
+    if (!train || train.state !== 'run') { endStandoff(); return; }
+    const front = train.x + train.dir * 2.9;
+    if (train.dir * (player.pos.x - front) < 34) {
+      S.phase = 'fire'; S.t = 0; S.laser = true; S.aim.set(front, 1.6, TRK.z);
+      if (S.bubble) S.bubble.life = 0;
+      S.bubble = popup(line(D.chicken.standoffFire), null, 'say chick', 1.8, { v: player.pos, dy: 1.9 });
+      launchRockets();
+    }
+  } else if (S.phase === 'fire') {
+    if (train && train.state === 'run') {
+      const front = train.x + train.dir * 2.9; S.aim.set(front, 1.6, TRK.z);
+      if (train.dir * (player.pos.x - front) < 3) blowUpTrain(); // the rockets were late; the lasers finish it
+    }
+    if (S.t > 1.3) { S.laser = false; S.phase = 'done'; S.t = 0; }
+  } else if (S.t > 1.2) endStandoff();
+}
+function launchRockets() {
+  const P = player.chicken.userData.parts;
+  [P.wingL, P.wingR].forEach((w, i) => {
+    const m = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 8), mat(0xdddddd)); m.add(body);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.18, 8), mat(0xd62828)); nose.position.y = 0.34; m.add(nose);
+    const pos = w.getWorldPosition(new THREE.Vector3()); pos.y -= 0.15; m.position.copy(pos); scene.add(m);
+    rockets.push({ m, vel: new THREE.Vector3((i ? 1 : -1) * 2, 6, 0), t: 0 });
+  });
+  sfx.rocket();
+}
+function blowUpTrain() {
+  if (!train || train.state !== 'run') return;
+  derailTrain();
+  train.cars.forEach((c, i) => setTimeout(() => { burst(c.m.position.clone().add(new THREE.Vector3(0, 2, 0)), 30, [0xff7b00, 0xffd000, 0x333333], { speed: 10, size: 0.4 }); sfx.boom(); }, 120 + i * 180));
+  shake = 1.4;
+}
+function updateRockets(dt) {
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const r = rockets[i]; r.t += dt;
+    const target = train ? new THREE.Vector3(train.x + train.dir * 2.9, 1.8, TRK.z) : r.m.position.clone().add(r.vel);
+    const want = target.clone().sub(r.m.position); const d = want.length();
+    want.normalize().multiplyScalar(20);
+    r.vel.lerp(want, Math.min(1, dt * (r.t < 0.25 ? 2 : 8)));
+    r.m.position.addScaledVector(r.vel, dt);
+    r.m.quaternion.setFromUnitVectors(UP, r.vel.clone().normalize());
+    if (Math.random() < 0.9) burst(r.m.position.clone(), 1, [0xffd000, 0xff7b00, 0xaaaaaa], { g: -1, speed: 1, life: 0.5, size: 0.15 });
+    if (d < 1.6 || r.t > 2) {
+      burst(r.m.position.clone(), 26, [0xff7b00, 0xffd000, 0xffffff], { speed: 8, size: 0.3 }); sfx.boom();
+      scene.remove(r.m); rockets.splice(i, 1);
+      if (d < 1.6) blowUpTrain();
+    }
   }
 }
 
@@ -1113,6 +1202,7 @@ function resetGame() {
   chatterT = rand(9, 15); chickCD = 0; cardHTML = '';
   if (ending && ending.h) scene.remove(ending.h); ending = null;
   removeTrain(false); trainWait = TQ.firstDelay;
+  if (standoff) endStandoff(); standoffCD = 0; for (const r of rockets) scene.remove(r.m); rockets.length = 0;
   for (const k of Object.keys(stats)) if (k !== 'errors') stats[k] = 0;
   allDone = false; objHTML = '';
   Object.assign(player, { isRex: false, rexT: 0, r: 0.45, riding: null, knockCD: 0, onGround: true, flaps: 0, heading: Math.PI / 4 });
@@ -1185,6 +1275,7 @@ window.__chicken = {
   // advance the simulation without rendering (headless tests run at ~2 fps)
   tick(sec, step = 1 / 30) { try { for (let t = 0; t < sec; t += step) update(step); } catch (err) { stats.errors++; console.error(err); } },
   spawnTrain: d => spawnTrain(d), get trainState() { return train ? { state: train.state, x: train.x, dir: train.dir, t: train.t } : null; },
+  get standoff() { return standoff ? { phase: standoff.phase, t: standoff.t, laser: standoff.laser } : null; }, get rockets() { return rockets.length; },
   standOnTrack(x = 0) { player.pos.set(x, 0, TRK.z); player.vel.set(0, 0, 0); player.onGround = true; },
   spawnBlackCat() { if (countOf('blackcat') >= QUANTITIES.blackcat.max) return true; const e = spawn('blackcat', new THREE.Vector3(player.pos.x + Math.sin(yaw) * 6, 0, player.pos.z + Math.cos(yaw) * 6)); return !!e; },
   clearHumans() { for (const e of entities) if (e.type === 'human') { e.alive = false; e.remove = true; } },

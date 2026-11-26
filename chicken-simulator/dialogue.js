@@ -52,6 +52,10 @@ export const DIALOGUE = {
     rex: ["I've been working out.", 'Feeling a little... prehistoric.'],
     // you stood on the tracks and the train lost
     derail: ['Bawk. Not today.', 'Should have used the horn more.', 'I was here first.'],
+    // the train standoff: the words in his callout box while he waits on the tracks (shown in order, then repeat)
+    standoff: ['I play chicken with the train!', 'Chicken with the train, train!', 'Chicken with the train, train!'],
+    // the moment the lasers and rockets go
+    standoffFire: ['Choo-choo THIS.', 'Last stop.', 'End of the line.'],
   },
 
   // ---- Regular townsfolk ----
