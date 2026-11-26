@@ -1,5 +1,4 @@
-README.md
-wrangler.toml
-.assetsignore
-.git
-.wrangler
+# keep local/dev files out of the published static assets
+node_modules/
+.wrangler/
+.dev.vars
