@@ -2,7 +2,8 @@
 //   ENTITIES   = what each thing is: name, type, look, behavior, and its model/stats.
 //   QUANTITIES = how many of each: max on screen, starting count, spawn chance, respawn delay.
 // game.js reads both tables; nothing about counts or rarity is hard-coded there.
-import { makeChicken, makeDog, makeCat, makeHuman, makeCar, makeTrashCan, makeHannah, makeSaucer, makeCorn, makeTrack, makeTrainCar } from './models.js';
+// Every spoken line (chicken, humans, Lucky, TheHannah...) lives in dialogue.js, not here.
+import { makeChicken, makeDog, makeCat, makeHuman, makeCar, makeTrashCan, makeHannah, makeSaucer, makeCorn, makeTrack, makeTrainCar, makeLoot, makePoop } from './models.js';
 
 const choose = a => a[Math.floor(Math.random() * a.length)];
 
@@ -28,12 +29,12 @@ export const ENTITIES = {
   },
   cat: {
     name: 'Town Cat', type: 'npc',
-    look: 'Orange, grey, brown-tabby or white cat (never black: black cats are Azriel only)',
+    look: 'Orange, grey, brown-tabby or white cat (never black: black cats are Asriel only)',
     behavior: 'Wanders; flees the chicken. Lasered or caught by a dog of war: launched into the sky.',
     make: () => makeCat(choose([0xe08a2e, 0x777777, 0x8a6a4a, 0xf5f5f5])), r: 0.4, hp: 0.3, pts: 100, speed: 2.5,
   },
   blackcat: {
-    name: 'Azriel (black cat)', type: 'npc',
+    name: 'Asriel (black cat)', type: 'npc',
     look: 'Black cat with glowing yellow eyes and a purple collar',
     behavior: 'Rare. Strolls calmly and cannot be hurt. Lasering him summons TheHannah: game over.',
     make: () => makeCat(0x141414, { eyes: 0xffd84a, collar: 0x8e44ad }), r: 0.4, hp: Infinity, pts: 0, speed: 1.6,
@@ -47,8 +48,38 @@ export const ENTITIES = {
   human: {
     name: 'Human NPC', type: 'npc',
     look: 'Blocky cartoon townsperson: random shirt, skin, hair and pants',
-    behavior: 'Strolls and chats; panics and runs from the chicken. Huddlers cower in the corner nook. Lasered: dusted.',
-    make: makeHuman, r: 0.4, hp: 0.45, pts: 150, speed: 1.4,
+    behavior: 'Strolls and chats; panics and runs from the chicken. Huddlers cower in the corner nook. Lasered: roasted, and drops shiny loot. Steps in chicken poop.',
+    make: () => makeHuman(), r: 0.4, hp: 0.45, pts: 150, speed: 1.4,
+  },
+  pitchfork: {
+    name: 'Pitchfork Farmer', type: 'npc', base: 'human', // counts as a human everywhere (Lucky, corn, loot, scorecard)
+    look: 'Townsperson in a straw hat, overalls and flannel, waving a pitchfork',
+    behavior: 'Spots the chicken and charges, pitchfork first. A poke bounces you back (cartoon, no damage) and drains a little T-Rex charge. Flees from the T-Rex. Lasered: roasted, drops loot.',
+    make: () => makeHuman({ pitchfork: true }), r: 0.4, hp: 0.55, pts: 200, speed: 1.4,
+    chaseSpeed: 3.7, sight: 24, pokeRange: 1.35, pokeCooldown: 1.6, knockback: 9, chargeDrain: 80,
+  },
+  loot: {
+    name: 'Shiny Loot', type: 'pickup',
+    look: 'Small spinning, glinting trinket (see kinds)',
+    behavior: 'Dropped by roasted / popcorned / squashed humans. Walk over it to grab it ("Ooh, shiny!"); counts on the scorecard.',
+    make: makeLoot, pickRadius: 1.3,
+    // weight = how often this kind drops relative to the others
+    kinds: [
+      { id: 'coin',   name: 'Shiny Coin',       pts: 50,  weight: 5 },
+      { id: 'watch',  name: 'Pocket Watch',     pts: 120, weight: 3 },
+      { id: 'keys',   name: "Somebody's Keys",  pts: 60,  weight: 3 },
+      { id: 'cap',    name: 'Bottle Cap',       pts: 25,  weight: 3 },
+      { id: 'duck',   name: 'Rubber Ducky',     pts: 40,  weight: 2 },
+      { id: 'spork',  name: 'Golden Spork',     pts: 90,  weight: 2 },
+      { id: 'ring',   name: 'Diamond Ring',     pts: 200, weight: 1 },
+      { id: 'trophy', name: 'Tiny Trophy',      pts: 150, weight: 1 },
+    ],
+  },
+  poop: {
+    name: 'Chicken Poop', type: 'prop',
+    look: 'Brown cartoon swirl on the ground',
+    behavior: 'You drop it now and then while walking (P on desktop drops one on purpose). A human who steps in it slips, says "Ew!", and the chicken cusses them out.',
+    make: makePoop, r: 0.65, pts: 25,
   },
   car: {
     name: 'Car', type: 'vehicle',
@@ -78,9 +109,8 @@ export const ENTITIES = {
   hannah: {
     name: 'TheHannah', type: 'boss',
     look: 'Cartoon girl with long dark hair and a dark purple-black outfit, same blocky style as the town',
-    behavior: 'Appears only when Azriel is lasered. Walks in, grabs the chicken, ends the game, leaves with Azriel.',
-    make: makeHannah, speed: 4.2, leaveSpeed: 2.6,
-    line: "Game Over, You have messed with the wrong cat. Where the hell is SandwichLotion, I can't believe he put me in this too. I am not near as mad about that as much as I am he dragged my cat into this too.! Come on Azriel, Lets Go.",
+    behavior: 'Appears only when Asriel is lasered. Walks up, tells you off, GAME OVER, grabs the chicken and leaves with Asriel. Her lines are in dialogue.js (hannah).',
+    make: makeHannah, speed: 4.2, leaveSpeed: 2.6, scale: 1.12, confrontTime: 2.8, grabTime: 4.2, leaveTime: 10,
   },
   cornStrike: {
     name: 'Corn Cannon Airstrike', type: 'strike',
@@ -96,25 +126,29 @@ export const ENTITIES = {
 // spawnChance  chance per spawn roll (1 = always). With start 0 and spawnChance < 1, the
 //              round start makes one roll too, so the entity shows up only in some rounds.
 // respawnDelay seconds between spawn rolls (null = never respawns on its own; 0 = on demand)
+// nearSpawn / strollers / huddle are extra placed copies on top of start; respawns never go past max.
 export const QUANTITIES = {
   player:     { max: 1,  start: 1,  spawnChance: 1,    respawnDelay: null },
   trash:      { max: 18, start: 18, spawnChance: 1,    respawnDelay: 2.5, nearSpawn: 2 },
-  chicken:    { max: 10, start: 10, spawnChance: 1,    respawnDelay: 2.5, nearSpawn: 1 },
-  cat:        { max: 6,  start: 6,  spawnChance: 1,    respawnDelay: 2.5 },
+  chicken:    { max: 4,  start: 3,  spawnChance: 1,    respawnDelay: 6, nearSpawn: 1 },   // was 10 (3 random + 1 by your spawn)
+  cat:        { max: 3,  start: 3,  spawnChance: 1,    respawnDelay: 6 },                 // was 6
   blackcat:   { max: 1,  start: 0,  spawnChance: 0.08, respawnDelay: 60, spawnRange: [12, 30] }, // RARE: 8% per round, then 8% each minute
-  dog:        { max: 5,  start: 5,  spawnChance: 1,    respawnDelay: 2.5, nearSpawn: 1 },
-  human:      { max: 16, start: 16, spawnChance: 1,    respawnDelay: 2.5,
-                strollers: 2,            // walk near your spawn point at round start
+  dog:        { max: 2,  start: 1,  spawnChance: 1,    respawnDelay: 8, nearSpawn: 1 },   // was 5 (1 random + 1 by your spawn)
+  human:      { max: 26, start: 19, spawnChance: 1,    respawnDelay: 2,                    // was 16; 19 random + 3 strollers + 4 huddlers = 26
+                strollers: 3,            // walk near your spawn point at round start
                 huddle: 4,               // cower in the corner nook
                 huddleRespawnDelay: 30,  // seconds before a wiped-out huddle comes back
                 refill: 4, refillDelay: 3 }, // when Lucky finds nobody: this many come back after this long
+  pitchfork:  { max: 5,  start: 3,  spawnChance: 1,    respawnDelay: 12, spawnRange: [28, 50] }, // angry farmers
   car:        { max: 6,  start: 6,  spawnChance: 1,    respawnDelay: 2.5 },
+  loot:       { max: 30, start: 0,  spawnChance: 1,    respawnDelay: null, life: 45, bonusChance: 0.25 }, // spawnChance = drop chance per defeated human; bonusChance = a 2nd item
+  poop:       { max: 14, start: 0,  spawnChance: 1,    respawnDelay: null, every: [6, 11], life: 90, stepCooldown: 3 }, // auto-drop every 6-11 s of walking
   track:      { max: 1,  start: 1,  spawnChance: 1,    respawnDelay: null },
   train:      { max: 1,  start: 0,  spawnChance: 1,    respawnDelay: 30, firstDelay: 12, wreckLinger: 15 }, // a train every 30 s (first at 12 s); wreck stays 15 s
   lucky:      { max: 1,  start: 0,  spawnChance: 1,    respawnDelay: 0 },    // on demand, one saucer at a time
-  hannah:     { max: 1,  start: 0,  spawnChance: 1,    respawnDelay: null }, // only when Azriel is lasered
+  hannah:     { max: 1,  start: 0,  spawnChance: 1,    respawnDelay: null }, // only when Asriel is lasered
   cornStrike: { max: 1,  start: 0,  spawnChance: 1,    respawnDelay: 0, maxTargets: 4, cobsPerTarget: 6 },
 };
 
 // The types that live in the world and use the generic spawn / respawn loop.
-export const SPAWNABLE = ['trash', 'chicken', 'cat', 'blackcat', 'dog', 'human', 'car'];
+export const SPAWNABLE = ['trash', 'chicken', 'cat', 'blackcat', 'dog', 'human', 'pitchfork', 'car'];

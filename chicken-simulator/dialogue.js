@@ -1,0 +1,115 @@
+// ============================================================================
+//  CHICKEN SIMULATOR DIALOGUE: every line anyone says in the game lives here.
+// ============================================================================
+//  Edit the text freely. Rules of the file:
+//    * Each entity has a block (chicken, human, pitchfork, hannah, ...).
+//    * Inside a block, each key is a moment ("idle", "poopStep", "loot", ...).
+//    * A list [ ... ] means "pick one at random". A plain "string" is said as-is.
+//    * Add or remove lines in any list; keep at least one line in each list.
+//    * Keep the quotes and commas. Use \" or ' inside a line if you need quotes.
+//  game.js only reads this file; it never hard-codes a line of dialogue.
+//  Rename or add a *key* only if you also change game.js; adding *lines* is always safe.
+// ============================================================================
+
+export const DIALOGUE = {
+  // ---- You, the chicken ----
+  chicken: {
+    // random chatter every so often while you play
+    idle: [
+      'Can I drive for a little while?',
+      'I have eggs in three states. Long story.',
+      'Is it Taco Tuesday? Asking for a friend.',
+      'I identify as a hawk.',
+      "Don't tell the Colonel I was here.",
+      "I've seen things, man. Coop things.",
+      'Who put me in charge? Oh right. Me.',
+      'Bawk. That means "hello" and "run."',
+      'One day I will cross that road. Today is not that day.',
+      'My therapist says I should laser less.',
+    ],
+    // a car drives close by
+    nearCar: ['Can I drive for a little while?', 'Scoot over, I know a shortcut!', 'Nice ride. Shame if a chicken happened to it.'],
+    // a human steps in your poop (cartoon cussing, no real swears beyond "damn/hell")
+    poopStep: [
+      'Man, come on!',
+      'Aw, hell no, that was FRESH!',
+      'Watch where you step, ya doofus!',
+      "That's MY poop, buddy!",
+      'Dang it, I just made that!',
+      '#$@%! Get your own!',
+      'Do you mind?! I worked hard on that!',
+      'Oh, real classy, pal.',
+    ],
+    // you walk over shiny loot
+    loot: ['Ooh, shiny!', 'Shiny! Shiny! SHINY!', 'Mine now!', 'Ooh, sparkly!', 'Into the nest it goes!', "Finders keepers, I'm the finder!"],
+    // a pitchfork farmer pokes you
+    pitchforkHit: ['OW! My tail feathers!', 'Hey! Watch the pointy end, pal!', 'Not the fork! Anything but the fork!', 'Damn it, that tickles AND hurts!'],
+    // you roast a human with the laser
+    roast: ['Extra crispy.', 'Well done. Literally.', 'Medium rare? Never heard of it.'],
+    // you hop on a dog of war
+    ride: ['Giddy up, Fido!', 'To war, good boy!'],
+    // you turn into the T-Rex
+    rex: ["I've been working out.", 'Feeling a little... prehistoric.'],
+    // you stood on the tracks and the train lost
+    derail: ['Bawk. Not today.', 'Should have used the horn more.', 'I was here first.'],
+  },
+
+  // ---- Regular townsfolk ----
+  human: {
+    idle: ['Is that a chicken?!', 'Not again!', 'RUN!', 'Its eyes are glowing!', 'Somebody call Farmer Bob!', 'Why is it looking at me?', 'I just wanted a sandwich!'],
+    // cowering in the brick corner nook
+    huddle: ['Shh! Stay in the corner!', "It can't see us here...", 'Is it gone?', 'Nobody. Move.', 'Why did we pick a corner?!'],
+    // roasted by the laser
+    roasted: ['Aw, nuts.', 'I regret nothing!', 'Tell my mom I was cool.'],
+    // popped by the corn cannon
+    popcorn: ['Aw, shucks!', 'Corn?!', 'I feel so buttery.'],
+    // stepped in chicken poop
+    poopStep: ['Ew! Ew! EW!', 'Not my good shoes!', 'Why is it WARM?!', 'Oh, come ON!'],
+    // being tractor-beamed by Lucky
+    abducted: 'Beam me up!',
+  },
+
+  // ---- Humans who grabbed a pitchfork ----
+  pitchfork: {
+    chase: ['Get that chicken!', "Fork 'em!", 'You picked the wrong farm!', "Nobody lasers MY town!", 'Pitchforks UP!'],
+    poke: ['Gotcha!', 'Take that, ya bird!', 'Poke!'],
+    flee: ['T-REX! Never mind!', 'Nope! Nope! Nope!'],
+  },
+
+  // ---- Other critters ----
+  rivalChicken: { idle: ['Bawk?', 'Bawk bawk.', 'Who are YOU?'] },
+  cat: { flee: ['Hiss!', 'MREOW!'], launched: 'MEOW!!' },
+  dog: { trained: 'DOG OF WAR!', attack: "SIC 'EM!", yelp: 'YELP!' },
+  blackcat: { idle: ['mrrp.', '...', 'purrrr.'], lasered: 'Mrrrow?!' },
+
+  // ---- Lucky, the little green alien ----
+  lucky: {
+    noHumans: "Lucky: Nobody left to beam up! Hang on, I'll go find more...",
+    ranOff: 'Lucky: Huh. They all ran off!',
+    thanks: ['Lucky: Thanks, chicken!', 'Lucky: Another one for the collection!', 'Lucky: Ooh, this one has a sandwich!'],
+  },
+
+  // ---- Corn Cannon Airstrike blast words ----
+  cornStrike: { pops: ['POP!', 'KA-CORN!', 'POPPED!', 'KERNEL PANIC!'] },
+
+  // ---- The train ----
+  train: { warning: 'TRAIN COMING!' },
+
+  // ---- TheHannah (only shows up if you laser Asriel, the black cat) ----
+  hannah: {
+    spotted: 'ASRIEL?!',                                           // she sees what you did
+    arrive: 'Oh, you done messing with the wrong cat, pal.',      // she walks up to you, then GAME OVER
+    gameOver: "Damn chickens. Where the hell's Sandwich? I can't believe he put me in this damn thing too. Come on, Asriel, we gotta go.", // said while she grabs you and leaves
+    // extra quips while she walks off (never replaces the two lines above)
+    quips: [
+      "I can't believe I have to do this on my day off.",
+      "Don't get him started about the chicken conspiracy.",
+      "I can't believe he gave a chicken laser eyes.",
+      "Asriel, don't look at it. It's not worth it.",
+      'And SOMEBODY is cleaning up this poop.',
+    ],
+  },
+};
+
+// Pick a line: lists give a random entry, strings come back as-is.
+export function line(v) { return Array.isArray(v) ? v[Math.floor(Math.random() * v.length)] : v; }

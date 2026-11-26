@@ -130,15 +130,17 @@ const SKINS = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
 const HAIR = [0x2b1b0e, 0x6b4423, 0xd9b55a, 0x111111, 0x999999, 0xa0442a];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
-export function makeHuman() {
+export function makeHuman(opts = {}) {
   const g = new THREE.Group();
   const skin = pick(SKINS);
+  const fork = !!opts.pitchfork;
   const legL = pivot(0.14, 0.85, 0, g), legR = pivot(-0.14, 0.85, 0, g);
   for (const l of [legL, legR]) {
     part('box', pick([0x2d4a7a, 0x333333, 0x6b5b3e]), 0.22, 0.85, 0.24, 0, -0.42, 0, l);
     part('box', 0x222222, 0.24, 0.1, 0.34, 0, -0.85, 0.05, l);
   }
-  part('box', pick(SHIRTS), 0.55, 0.65, 0.3, 0, 1.18, 0, g);
+  part('box', fork ? pick([0x3d6fb0, 0x2f5a8a]) : pick(SHIRTS), 0.55, 0.65, 0.3, 0, 1.18, 0, g);
+  if (fork) { part('box', 0xd94b3d, 0.57, 0.3, 0.32, 0, 1.38, 0, g); } // flannel under the overalls
   const head = pivot(0, 1.68, 0, g);
   part('sph', skin, 0.2, 0.23, 0.2, 0, 0, 0, head);
   part('box', pick(HAIR), 0.42, 0.14, 0.42, 0, 0.17, -0.02, head);
@@ -148,7 +150,19 @@ export function makeHuman() {
   const armL = pivot(0.36, 1.45, 0, g), armR = pivot(-0.36, 1.45, 0, g);
   part('box', skin, 0.14, 0.6, 0.14, 0, -0.3, 0, armL);
   part('box', skin, 0.14, 0.6, 0.14, 0, -0.3, 0, armR);
-  g.userData.parts = { head, legL, legR, armL, armR, mouth };
+  let pitchfork = null;
+  if (fork) {
+    // straw hat
+    part('cyl', 0xe3c16f, 0.36, 0.03, 0.36, 0, 0.2, 0, head);
+    part('cyl', 0xd8b25a, 0.2, 0.16, 0.2, 0, 0.29, 0, head);
+    part('cyl', 0x8e2b1e, 0.205, 0.04, 0.205, 0, 0.23, 0, head);
+    // the pitchfork runs on down from the right hand; raise the arm and it points forward
+    pitchfork = pivot(0, -0.55, 0, armR);
+    part('cyl', 0x8b5a2b, 0.035, 1.6, 0.035, 0, -0.35, 0, pitchfork);
+    part('box', 0x9aa3ab, 0.32, 0.04, 0.05, 0, -1.15, 0, pitchfork);
+    for (const x of [-0.14, 0, 0.14]) part('cone', 0x9aa3ab, 0.025, 0.32, 0.025, x, -1.32, 0, pitchfork).rotation.x = Math.PI;
+  }
+  g.userData.parts = { head, legL, legR, armL, armR, mouth, pitchfork };
   g.userData.height = 1.9;
   return g;
 }
@@ -335,4 +349,68 @@ export function makeDustPile() {
   const m = new THREE.Mesh(G.cone, mat(0x8a8580));
   m.scale.set(0.5, 0.35, 0.5); m.position.y = 0.17;
   return m;
+}
+
+// Shiny loot that defeated humans drop. kind = an id from ENTITIES.loot.kinds.
+const GOLD = () => mat(0xffd34d, { emissive: 0x6a4a00 });
+const SILVER = () => mat(0xd8dee6, { emissive: 0x333a44 });
+export function makeLoot(kind = 'coin') {
+  const g = new THREE.Group(), s = new THREE.Group(); s.position.y = 0.45; g.add(s);
+  switch (kind) {
+    case 'watch':
+      part('cyl', GOLD(), 0.2, 0.06, 0.2, 0, 0, 0, s).rotation.x = Math.PI / 2;
+      part('cyl', 0xfdfbf2, 0.16, 0.02, 0.16, 0, 0, 0.03, s).rotation.x = Math.PI / 2;
+      part('box', 0x222222, 0.015, 0.11, 0.01, 0, 0.04, 0.045, s);
+      part('cyl', GOLD(), 0.04, 0.06, 0.04, 0, 0.23, 0, s);
+      for (let i = 0; i < 4; i++) part('sph', GOLD(), 0.025, 0.025, 0.025, 0.04 * i, 0.3 + 0.05 * i, 0, s);
+      break;
+    case 'keys': {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 6, 14), SILVER()); r.position.y = 0.12; s.add(r);
+      part('box', SILVER(), 0.05, 0.26, 0.015, -0.05, -0.06, 0, s).rotation.z = 0.3;
+      part('box', mat(0xffd34d, { emissive: 0x6a4a00 }), 0.05, 0.22, 0.015, 0.06, -0.04, 0.01, s).rotation.z = -0.35;
+      part('box', 0x2b2b2b, 0.1, 0.12, 0.03, 0.15, 0.02, -0.01, s); // car fob
+      break;
+    }
+    case 'ring': {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.03, 6, 16), GOLD()); s.add(r);
+      part('sph', mat(0xbff4ff, { emissive: 0x4aa8c0 }), 0.07, 0.08, 0.07, 0, 0.17, 0, s);
+      break;
+    }
+    case 'duck':
+      part('sph', 0xffd400, 0.17, 0.14, 0.2, 0, 0, 0, s);
+      part('sph', 0xffd400, 0.11, 0.11, 0.11, 0, 0.15, 0.1, s);
+      part('cone', 0xff8a00, 0.04, 0.09, 0.04, 0, 0.14, 0.23, s).rotation.x = Math.PI / 2;
+      break;
+    case 'cap':
+      part('cyl', mat(0xd93030, { emissive: 0x401010 }), 0.14, 0.05, 0.14, 0, 0, 0, s).rotation.x = Math.PI / 2;
+      part('cyl', SILVER(), 0.1, 0.06, 0.1, 0, 0, 0.003, s).rotation.x = Math.PI / 2;
+      break;
+    case 'spork':
+      part('box', GOLD(), 0.04, 0.32, 0.02, 0, -0.05, 0, s);
+      part('sph', GOLD(), 0.09, 0.12, 0.03, 0, 0.17, 0, s);
+      break;
+    case 'trophy':
+      part('cyl', GOLD(), 0.12, 0.16, 0.12, 0, 0.08, 0, s);
+      part('cyl', GOLD(), 0.03, 0.1, 0.03, 0, -0.05, 0, s);
+      part('box', 0x3b2a1a, 0.16, 0.06, 0.16, 0, -0.12, 0, s);
+      break;
+    default: // coin
+      part('cyl', GOLD(), 0.16, 0.035, 0.16, 0, 0, 0, s).rotation.x = Math.PI / 2;
+      part('box', mat(0xfff0a0, { emissive: 0x8a6a00 }), 0.04, 0.12, 0.01, 0, 0, 0.022, s);
+  }
+  g.userData.parts = { spin: s };
+  g.userData.height = 0.7;
+  return g;
+}
+
+// A cartoon swirl of chicken poop.
+export function makePoop() {
+  const g = new THREE.Group(), c = 0x6b4a2b;
+  part('sph', c, 0.26, 0.09, 0.26, 0, 0.06, 0, g);
+  part('sph', c, 0.19, 0.08, 0.19, 0.01, 0.15, 0, g);
+  part('sph', c, 0.12, 0.07, 0.12, 0, 0.23, 0.01, g);
+  part('cone', c, 0.06, 0.1, 0.06, 0, 0.32, 0, g);
+  part('sph', 0x8a6a45, 0.05, 0.02, 0.05, 0.08, 0.19, 0.1, g); // shine
+  g.userData.height = 0.35;
+  return g;
 }

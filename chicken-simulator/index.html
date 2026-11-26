@@ -18,6 +18,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none
 #score.rex #meter{background:linear-gradient(90deg,#3fa34d,#b6ff5c)}
 @keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.8)}}
 #meterLabel{display:block;margin-top:4px;font-size:12px}
+#card{display:grid;grid-template-columns:auto 2.2em auto 2.2em;gap:1px 6px;margin-top:6px;padding:5px 8px;background:rgba(0,0,0,.45);border-radius:8px;font-size:11px;font-weight:700;letter-spacing:.02em;width:max-content;max-width:200px}
+#card b{font:900 13px Impact,system-ui;color:#ffe14a;text-align:right}
 #obj{position:absolute;right:12px;top:12px;background:rgba(0,0,0,.45);border-radius:10px;padding:8px 12px 8px 10px;font-size:13px;max-width:250px}
 #obj b{display:block;font:900 15px Impact,system-ui;letter-spacing:.04em;margin-bottom:4px}
 #obj ul{margin:0;padding-left:18px}
@@ -32,6 +34,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none
 .pop.big{font-size:26px;color:#ffe14a}
 .pop.red{color:#ff6a5a}
 .pop.say{font:800 14px system-ui;-webkit-text-stroke:0;background:#fff;color:#111;padding:3px 8px;border-radius:10px;text-shadow:none}
+.pop.chick{background:#ffe14a;border:2px solid #111;font-size:15px}
+.pop.hannah{background:#2b1a38;color:#fff;border:2px solid #c58be0;font-size:15px;white-space:normal;max-width:260px;text-align:center}
+.pop.tag{font:900 13px Impact,system-ui;letter-spacing:.08em;color:#e8c8ff;-webkit-text-stroke:.6px #1c1024;background:rgba(28,16,36,.65);padding:1px 8px;border-radius:6px}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s}
 #touch{display:none}
 body.touch #touch{display:block}
@@ -64,17 +69,27 @@ body.playing #powers{display:flex}
 .pw.busy{opacity:.45}
 #bLucky{background:#2fa84f}
 #bCorn{background:#e0a100}
-body.touch #powers{top:124px;bottom:auto;flex-direction:column;gap:8px}
+body.touch #powers{top:190px;bottom:auto;flex-direction:column;gap:8px}
+body.touch .meter{width:150px}
+body.touch #card{font-size:10px;max-width:160px;gap:0 5px;padding:4px 6px}
+body.touch #card b{font-size:12px}
+@media (orientation:landscape){body.touch #powers{top:12px;left:190px;flex-direction:row}}
 body.touch .pw{font-size:13px;padding:8px 10px}
 body.touch .pw kbd{display:none}
-body.ending #powers,body.ending #touch,body.ending #cross{display:none}
+body.ending #powers,body.ending #touch,body.ending #cross,body.ending #score,body.ending #obj{display:none}
 #gameover{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding:7vh 16px 0;background:linear-gradient(rgba(20,0,30,.55),rgba(20,0,30,0) 70%);z-index:6;box-sizing:border-box}
 #gameover.show{display:flex}
 .bubble{position:relative;max-width:560px;background:#fff;color:#111;border:4px solid #1c1024;border-radius:22px;padding:14px 18px 16px;box-shadow:0 6px 0 rgba(0,0,0,.45);font:700 clamp(14px,2.4vw,18px)/1.4 system-ui}
 .bubble::after{content:"";position:absolute;left:50%;bottom:-22px;margin-left:-14px;border:14px solid transparent;border-top:12px solid #1c1024}
 .bubble .who{display:block;font:900 15px Impact,system-ui;letter-spacing:.06em;color:#8e44ad;margin-bottom:4px}
-#again{margin-top:36px;font:900 24px Impact,system-ui;letter-spacing:.05em;padding:12px 40px;border-radius:999px;border:3px solid #000;background:#ff3b30;color:#fff;cursor:pointer;box-shadow:0 5px 0 #7a0e0a}
-#again[hidden]{display:none}
+#goBottom{margin-top:auto;padding-bottom:max(4vh,16px);display:flex;flex-direction:column;align-items:center}
+#again{margin-top:0;font:900 24px Impact,system-ui;letter-spacing:.05em;padding:12px 40px;border-radius:999px;border:3px solid #000;background:#ff3b30;color:#fff;cursor:pointer;box-shadow:0 5px 0 #7a0e0a}
+#again[hidden],#goTitle[hidden],#goCard[hidden]{display:none}
+#goTitle{margin:0 0 14px;font:900 clamp(44px,10vw,84px)/1 Impact,system-ui;color:#ff3b30;-webkit-text-stroke:2px #000;letter-spacing:.04em;text-shadow:0 5px 0 rgba(0,0,0,.5)}
+#goCard{margin-top:12px;background:rgba(0,0,0,.6);color:#fff;border-radius:12px;padding:8px 14px;font-size:13px;font-weight:700;text-align:center}
+#goCard>b{display:block;font:900 14px Impact,system-ui;letter-spacing:.06em;margin-bottom:4px;color:#e8c8ff}
+#goCard div{display:grid;grid-template-columns:auto auto auto auto;gap:2px 10px}
+#goCard div b{color:#ffe14a;text-align:right}
 #again:active{transform:translateY(3px);box-shadow:0 2px 0 #7a0e0a}
 .touchonly{display:none}body.touch .touchonly{display:block}body.touch .deskonly{display:none}
 </style>
@@ -83,7 +98,7 @@ body.ending #powers,body.ending #touch,body.ending #cross{display:none}
 <canvas id="c"></canvas>
 <div id="popups"></div>
 <div id="hud">
-  <div id="score">CHAOS<span id="pts">0</span><div class="meter"><i id="meter"></i></div><span id="meterLabel">T-Rex charge</span></div>
+  <div id="score">CHAOS<span id="pts">0</span><div class="meter"><i id="meter"></i></div><span id="meterLabel">T-Rex charge</span><div id="card" aria-label="Scorecard"></div></div>
   <div id="obj"><b>TAKE OVER THE TOWN</b><ul id="objList"></ul></div>
   <div id="cross"></div>
   <div id="hint"></div>
@@ -102,8 +117,9 @@ body.ending #powers,body.ending #touch,body.ending #cross{display:none}
   <button class="pw" id="bCorn" type="button" aria-label="Corn Cannon Airstrike">&#127805; CORN CANNON<kbd>C</kbd></button>
 </div>
 <div id="gameover" role="dialog" aria-live="assertive" aria-label="Game over">
+  <h2 id="goTitle" hidden>GAME OVER</h2>
   <div class="bubble"><span class="who">THEHANNAH</span><span id="hannahSays"></span></div>
-  <button id="again" type="button" hidden>PLAY AGAIN</button>
+  <div id="goBottom"><button id="again" type="button" hidden>PLAY AGAIN</button><div id="goCard" hidden></div></div>
 </div>
 <div id="start">
   <div class="card">
@@ -115,7 +131,8 @@ body.ending #powers,body.ending #touch,body.ending #cross{display:none}
       <li><kbd>Space</kbd> jump, press again in the air to flap</li>
       <li><kbd>E</kbd> hold near a dog to train it, then ride it</li>
       <li><kbd>T</kbd> turn into a T-Rex when the meter is full</li>
-      <li><kbd>L</kbd> call Lucky's saucer, <kbd>C</kbd> corn cannon airstrike</li>
+      <li><kbd>L</kbd> call Lucky's saucer, <kbd>C</kbd> corn cannon airstrike, <kbd>P</kbd> poop</li>
+      <li>Roasted humans drop shiny loot: walk over it. Watch out for pitchforks.</li>
       <li><kbd>M</kbd> sound on or off, <kbd>Esc</kbd> free the mouse</li>
       <li>Stand on the train tracks if you dare.</li>
       <li>Whatever you do, leave the black cat alone.</li>
@@ -125,7 +142,8 @@ body.ending #powers,body.ending #touch,body.ending #cross{display:none}
       <li>Hold <b>ZAP</b> for laser eyes. <b>JUMP</b> twice to flap.</li>
       <li>Hold <b>DOG</b> next to a dog to train it, tap to ride.</li>
       <li><b>REX</b> lights up when the meter is full.</li>
-      <li><b>CALL LUCKY</b> and <b>CORN CANNON</b> sit under the score.</li>
+      <li><b>CALL LUCKY</b> and <b>CORN CANNON</b> sit under the scorecard.</li>
+      <li>Roasted humans drop shiny loot: walk over it. Watch out for pitchforks.</li>
       <li>Whatever you do, leave the black cat alone.</li>
     </ul>
     <div><button id="play">PLAY</button></div>

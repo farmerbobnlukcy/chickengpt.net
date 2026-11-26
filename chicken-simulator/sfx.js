@@ -69,5 +69,9 @@ export const sfx = {
   horn() { tone('sawtooth', 311, 305, 0.9, 0.18); tone('sawtooth', 392, 385, 0.9, 0.14); },
   bell() { for (let i = 0; i < 6; i++) tone('square', 1250, 1200, 0.12, 0.12, i * 0.28); },
   crash() { noise(1.2, 0.9, 700); tone('square', 600, 80, 0.8, 0.3); tone('sine', 90, 30, 1.0, 0.7, 0.1); noise(0.5, 0.5, 3000, 0.35); },
+  coin() { tone('square', 988, 988, 0.08, 0.18); tone('square', 1319, 1319, 0.22, 0.18, 0.08); },
+  plop() { tone('sine', 260, 90, 0.12, 0.25); },
+  splat() { noise(0.18, 0.5, 600); tone('sine', 180, 60, 0.15, 0.3); },
+  boing() { tone('triangle', 180, 520, 0.25, 0.3); tone('sine', 520, 240, 0.2, 0.15, 0.12); },
   ding() { tone('sine', 880, 880, 0.15, 0.3); tone('sine', 1320, 1320, 0.25, 0.3, 0.12); },
 };

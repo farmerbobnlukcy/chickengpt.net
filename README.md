@@ -48,4 +48,12 @@ Neil is embedded from the central Neil Worker with `<script src="https://neil.br
 
 `chicken-simulator/entities.js` holds the two tables the game reads: `ENTITIES` (what each thing is:
 name, type, look, behavior, model and stats) and `QUANTITIES` (max on screen, starting count, spawn
-chance, respawn delay). Tune counts and rarity there. Black cats (Azriel) are rare by default.
+chance, respawn delay). Tune counts and rarity there. Black cats (Asriel) are rare by default;
+add `?asriel` to the simulator URL to force one to spawn next to you.
+
+## Chicken Simulator dialogue
+
+Every line anyone says in the simulator (the chicken's chatter and poop-step cussing, the humans,
+the pitchfork farmers, Lucky, TheHannah's game-over lines and quips) is plain text in
+`chicken-simulator/dialogue.js`, keyed by entity and moment. Lists pick a random line. Edit or add
+lines there; game.js never hard-codes dialogue.
