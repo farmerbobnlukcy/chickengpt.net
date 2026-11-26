@@ -1,6 +1,7 @@
 // Chicken Simulator - a Lotion Studios LLC chaos sandbox prototype.
 import * as THREE from './vendor/three.module.min.js';
-import { makeChicken, makeRex, makeDog, makeCat, makeHuman, makeCar, makeTrashCan, makeBuilding, makeTree, makeDustPile, mat } from './models.js';
+import { makeRex, makeBuilding, makeTree, makeDustPile, mat } from './models.js';
+import { ENTITIES, QUANTITIES, SPAWNABLE } from './entities.js';
 import { initAudio, toggleSound, sfx } from './sfx.js';
 
 const $ = id => document.getElementById(id);
@@ -43,14 +44,21 @@ for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1]]) {
   }
 }
 { const barn = makeBuilding(14, 8, 10); barn.position.set(85, 0, 82); barn.children[0].material[0] = mat(0xb03a2e); scene.add(barn); addWall(85, 82, 14, 10, 8); }
+// the corner nook: a little L of brick wall where scared humans huddle
+const NOOK = { x: 24, z: 5.5 };
+function brick(x, z, w, d, h) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(0xa0522d)); m.position.set(x, h / 2, z); scene.add(m); addWall(x, z, w, d, h); }
+brick(NOOK.x - 3.5, NOOK.z, 7, 0.5, 2.4); brick(NOOK.x, NOOK.z + 3.25, 0.5, 7, 2.4);
 function treeAt(x, z, s) { const t = makeTree(s); t.position.set(x, 0, z); scene.add(t); addWall(x, z, 0.6 * s, 0.6 * s, 4.3 * s); }
-for (let i = 0; i < 14; i++) treeAt(rand(10, 52), rand(10, 52), rand(0.8, 1.2));
+for (let i = 0; i < 14; i++) { const x = rand(10, 52), z = rand(10, 52); if (Math.hypot(x - NOOK.x + 3, z - NOOK.z - 3) < 6) continue; treeAt(x, z, rand(0.8, 1.2)); }
 for (let i = 0; i < 40; i++) {
   let x = rand(-105, 105), z = rand(-105, 105);
   if (Math.abs(x) < 70 && Math.abs(z) < 70) continue;
   if (Math.abs(x - 85) < 12 && Math.abs(z - 82) < 10) continue;
+  if (Math.abs(z - ENTITIES.track.z) < 5) continue; // keep the rails clear
   treeAt(x, z, rand(0.9, 1.6));
 }
+// the train track, straight across the north edge of town
+const trackObj = ENTITIES.track.make(ENTITIES.track.length); trackObj.position.set(0, 0, ENTITIES.track.z); scene.add(trackObj);
 function collide(p, r, y) {
   let hit = false;
   for (const b of walls) {
@@ -73,6 +81,14 @@ function groundAt(x, z, y) {
   let g = 0;
   for (const b of walls) if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && y >= b.h - 0.3) g = Math.max(g, b.h);
   return g;
+}
+function spawnNear(min, max, margin = 1.5) {
+  for (let i = 0; i < 60; i++) {
+    const a = rand(-Math.PI, Math.PI), d = rand(min, max), x = clamp(player.pos.x + Math.sin(a) * d, -100, 100), z = clamp(player.pos.z + Math.cos(a) * d, -100, 100);
+    if (walls.some(b => x > b.minX - margin && x < b.maxX + margin && z > b.minZ - margin && z < b.maxZ + margin)) continue;
+    return new THREE.Vector3(x, 0, z);
+  }
+  return freeSpot(min);
 }
 function freeSpot(minFromPlayer = 30, margin = 1.5) {
   for (let i = 0; i < 60; i++) {
@@ -129,15 +145,15 @@ function updateProps(dt) {
 
 // ---------- HUD helpers ----------
 const popLayer = $('popups'); const pops = [];
-function popup(text, pos, cls = '') {
+function popup(text, pos, cls = '', life, follow) {
   const el = document.createElement('div'); el.className = 'pop ' + cls; el.textContent = text; popLayer.appendChild(el);
-  pops.push({ el, pos: pos.clone(), t: 0, life: cls.includes('say') ? 1.8 : 1.1 });
+  pops.push({ el, pos: (pos || follow.v).clone(), t: 0, life: life ?? (cls.includes('say') ? 1.8 : 1.1), follow });
   if (pops.length > 30) { pops[0].el.remove(); pops.shift(); }
 }
 const projV = new THREE.Vector3();
 function updatePops(dt) {
   for (let i = pops.length - 1; i >= 0; i--) {
-    const p = pops[i]; p.t += dt; p.pos.y += dt * 1.4;
+    const p = pops[i]; p.t += dt; if (p.follow) p.pos.copy(p.follow.v).y += p.follow.dy; else p.pos.y += dt * 1.4;
     if (p.t > p.life) { p.el.remove(); pops.splice(i, 1); continue; }
     projV.copy(p.pos).project(camera);
     if (projV.z > 1) { p.el.style.opacity = 0; continue; }
@@ -175,21 +191,15 @@ const player = {
   pos: new THREE.Vector3(10, 0, 10), vel: new THREE.Vector3(), heading: Math.PI / 4, onGround: true, flaps: 0,
   r: 0.45, isRex: false, rexT: 0, riding: null, phase: 0, knockCD: 0, stepT: 0,
 };
-player.chicken = makeChicken(0xffffff); scene.add(player.chicken);
+player.chicken = ENTITIES.player.make(); scene.add(player.chicken);
 player.chicken.userData.parts.eyeL.material = player.chicken.userData.parts.eyeR.material = mat(0xff2a1a, { emissive: 0x880000 });
 player.rex = makeRex(); player.rex.visible = false; scene.add(player.rex);
 let yaw = Math.PI / 4 + Math.PI, pitch = 0.25; yaw = Math.PI / 4;
 
 // ---------- entities ----------
 const entities = [];
-const CFG = {
-  trash: { make: makeTrashCan, r: 0.45, hp: 0.35, pts: 50, max: 18 },
-  chicken: { make: () => makeChicken(Math.random() < 0.5 ? 0xb5651d : 0xf3e5c0), r: 0.45, hp: 0.3, pts: 75, max: 10, speed: 1.6 },
-  cat: { make: () => makeCat([0xe08a2e, 0x777777, 0x222222, 0xf5f5f5][Math.floor(Math.random() * 4)]), r: 0.4, hp: 0.3, pts: 100, max: 6, speed: 2.5 },
-  dog: { make: () => makeDog([0x9b6a3c, 0xd9b26f, 0x3b2a1a, 0xe8e0d0][Math.floor(Math.random() * 4)]), r: 0.5, hp: Infinity, pts: 0, max: 5, speed: 2.4 },
-  human: { make: makeHuman, r: 0.4, hp: 0.45, pts: 150, max: 16, speed: 1.4 },
-  car: { make: makeCar, r: 1.6, hp: 1.6, pts: 300, max: 6, speed: 11 },
-};
+// CFG = one merged row per world entity, built from the ENTITIES + QUANTITIES tables in entities.js
+const CFG = Object.fromEntries(SPAWNABLE.map(t => [t, { ...ENTITIES[t], ...QUANTITIES[t] }]));
 const LOOPS = [
   [[62.5, -62.5], [62.5, 62.5], [-62.5, 62.5], [-62.5, -62.5]],
   [[57.5, 57.5], [57.5, -57.5], [-57.5, -57.5], [-57.5, 57.5]],
@@ -206,12 +216,32 @@ function spawn(type, pos) {
     for (let k = 0; k < 4; k++) { const w = e.loop[(wi + k) % 4]; if (Math.hypot(w[0] - player.pos.x, w[1] - player.pos.z) > 25) { wi = (wi + k) % 4; break; } }
     const w = e.loop[wi]; e.pos.set(w[0], 0, w[1]); e.wi = (wi + 1) % 4;
     const n = e.loop[e.wi]; e.heading = Math.atan2(n[0] - w[0], n[1] - w[1]); e.speed = rand(8, 12);
-  } else e.pos.copy(pos || freeSpot(type === 'trash' ? 0 : 30));
+  } else e.pos.copy(pos || (c.spawnRange ? spawnNear(...c.spawnRange) : freeSpot(type === 'trash' ? 0 : 30)));
   obj.rotation.y = e.heading; scene.add(obj); entities.push(e); return e;
 }
-for (const [t, n] of [['trash', 18], ['chicken', 10], ['cat', 6], ['dog', 5], ['human', 16], ['car', 6]]) for (let i = 0; i < n; i++) spawn(t);
-// a few guaranteed friends near the spawn point
-spawn('dog', new THREE.Vector3(14, 0, 16)); spawn('trash', new THREE.Vector3(16, 0, 9)); spawn('chicken', new THREE.Vector3(7, 0, 17)); spawn('trash', new THREE.Vector3(5, 0, 14));
+const rollSpawn = t => Math.random() < QUANTITIES[t].spawnChance;
+const HUDDLE_SPOTS = [[-0.9, 0.9], [-1.8, 0.9], [-0.9, 1.8], [-1.8, 1.8], [-2.7, 0.9], [-0.9, 2.7]];
+function spawnHuddle() {
+  for (let i = 0; i < QUANTITIES.human.huddle; i++) {
+    const [dx, dz] = HUDDLE_SPOTS[i % HUDDLE_SPOTS.length];
+    const e = spawn('human', new THREE.Vector3(NOOK.x + dx + rand(-0.15, 0.15), 0, NOOK.z + dz + rand(-0.15, 0.15))); e.huddle = true;
+  }
+}
+// spots for the guaranteed friends near the spawn point, used by QUANTITIES[type].nearSpawn
+const NEAR_SPAWN = { dog: [[14, 16]], trash: [[16, 9], [5, 14]], chicken: [[7, 17]] };
+const STROLL_SPOTS = [[18, 14], [14, 20], [20, 20]];
+function initWorld() {
+  for (const t of SPAWNABLE) {
+    const q = QUANTITIES[t];
+    for (let i = 0; i < q.start; i++) spawn(t);
+    if (!q.start && q.spawnChance < 1 && rollSpawn(t)) spawn(t); // the once-per-round roll for rare things
+    (NEAR_SPAWN[t] || []).slice(0, q.nearSpawn || 0).forEach(([x, z]) => spawn(t, new THREE.Vector3(x, 0, z)));
+  }
+  for (let i = 0; i < QUANTITIES.human.strollers; i++) { const [x, z] = STROLL_SPOTS[i % STROLL_SPOTS.length]; spawn('human', new THREE.Vector3(x, 0, z)).stroller = true; }
+  spawnHuddle();
+  if (/[?&]azriel\b/.test(location.search) && !entities.some(e => e.type === 'blackcat')) spawn('blackcat', new THREE.Vector3(player.pos.x + 7 * Math.sin(Math.PI / 4), 0, player.pos.z + 7 * Math.cos(Math.PI / 4)));
+}
+initWorld();
 
 function steer(e, tx, tz, speed, dt) {
   const dx = tx - e.pos.x, dz = tz - e.pos.z; if (dx * dx + dz * dz < 0.01) return 0;
@@ -236,10 +266,11 @@ function flee(e, fx, fz, speed, dt) {
 }
 function center(e) { return e.pos.clone().add(new THREE.Vector3(0, e.h * 0.5, 0)); }
 function setMats(e, m) { e.obj.traverse(o => { if (o.isMesh) o.material = m; }); }
+const HUDDLE_SAYS = ['Shh! Stay in the corner!', "It can't see us here...", 'Is it gone?', 'Nobody. Move.', 'Why did we pick a corner?!'];
 const SAYS = ['Is that a chicken?!', 'Not again!', 'RUN!', 'Its eyes are glowing!', 'Somebody call Farmer Bob!', 'Why is it looking at me?', 'I just wanted a sandwich!'];
 
 function kill(e, how) {
-  if (!e.alive || e.type === 'dog') return;
+  if (!e.alive || e.type === 'dog' || e.type === 'blackcat') return;
   e.alive = false; const c = center(e), up = c.clone().add(new THREE.Vector3(0, 1, 0));
   if (how === 'stomp' && e.type !== 'car') {
     e.state = 'pancake'; e.st = 0.9; e.obj.scale.y = 0.08; sfx.stomp();
@@ -250,24 +281,32 @@ function kill(e, how) {
       const lid = e.obj.userData.parts.lid; scene.attach(lid);
       props.push({ mesh: lid, vel: new THREE.Vector3(rand(-3, 3), rand(8, 11), rand(-3, 3)), spin: rand(6, 12), life: 6 });
       burst(c, 26, [0x7f8c8d, 0x95a5a6, 0x6fcf97, 0xf2c94c, 0xffffff, 0x8d6e63], { speed: 6, size: 0.18 });
-      e.remove = true; sfx.clang(); addScore(50, up, 'TRASHED!'); bump('trash'); break;
+      e.remove = true; sfx.clang(); addScore(CFG.trash.pts, up, 'TRASHED!'); bump('trash'); break;
     }
     case 'chicken':
       burst(c, 30, [0xffffff, 0xf3e5c0, 0xffa51f], { speed: 4, g: 2, life: 1.8, size: 0.14 });
-      e.remove = true; sfx.poof(); sfx.cluck(); addScore(75, up, 'POOF!'); bump('chicken'); break;
+      e.remove = true; sfx.poof(); sfx.cluck(); addScore(CFG.chicken.pts, up, 'POOF!'); bump('chicken'); break;
     case 'cat':
       e.state = 'launched'; e.st = 2.2; setMats(e, mat(0x222222)); e.vel.set(rand(-4, 4), 13, rand(-4, 4));
-      burst(c, 12, 0x555555, { speed: 3 }); sfx.meow(); addScore(100, up, 'MEOW!!'); bump('cat'); break;
+      burst(c, 12, 0x555555, { speed: 3 }); sfx.meow(); addScore(CFG.cat.pts, up, 'MEOW!!'); bump('cat'); break;
     case 'human':
       e.state = 'dusting'; e.st = 0.8; setMats(e, mat(0x9a948c)); sfx.poof();
       if (Math.random() < 0.6) popup('Aw, nuts.', up.clone().add(new THREE.Vector3(0, 0.6, 0)), 'say');
-      addScore(150, up, 'DUSTED!'); bump('human'); break;
+      addScore(CFG.human.pts, up, 'DUSTED!'); bump('human'); break;
     case 'car':
       e.state = 'disabled'; e.vel.set(0, how === 'stomp' ? 0 : 7, 0); e.spinX = how === 'stomp' ? 0 : rand(-1.5, 1.5);
       e.obj.userData.parts.bodyMat.color.multiplyScalar(0.35); if (how === 'stomp') e.obj.scale.y = 0.45;
       burst(c, 30, [0xff7b00, 0xffd000, 0x444444], { speed: 7, size: 0.25 }); sfx.boom();
-      addScore(300, up, how === 'stomp' ? 'CRUNCHED!' : 'DISABLED!', 'big'); bump('car'); e.deadT = 45; break;
+      addScore(CFG.car.pts, up, how === 'stomp' ? 'CRUNCHED!' : 'DISABLED!', 'big'); bump('car'); e.deadT = 45; break;
   }
+}
+function popcornHuman(e) {
+  if (!e.alive || e.type !== 'human') return;
+  e.alive = false; e.state = 'launched'; e.st = 1.4; e.popcorn = true; setMats(e, mat(0xfff3c4));
+  e.vel.set(rand(-5, 5), rand(9, 14), rand(-5, 5)); sfx.poof();
+  const up = center(e).add(new THREE.Vector3(0, 1, 0));
+  if (Math.random() < 0.4) popup(Math.random() < 0.5 ? 'Aw, shucks!' : 'Corn?!', up.clone().add(new THREE.Vector3(0, 0.6, 0)), 'say');
+  addScore(ENTITIES.cornStrike.pts, up, 'POPCORNED!'); bump('human');
 }
 function knockDown(e, txt) {
   if (e.type !== 'human' || !e.alive || e.state === 'down') return;
@@ -295,7 +334,7 @@ function updateEntity(e, dt) {
   if (e.state === 'launched') {
     e.st -= dt; e.vel.y -= 18 * dt; e.pos.addScaledVector(e.vel, dt); e.obj.rotation.x += dt * 12;
     if (e.pos.y < 0) { e.pos.y = 0; e.vel.y = Math.abs(e.vel.y) * 0.4; }
-    if (e.st <= 0) { burst(center(e), 12, 0x444444, { speed: 2 }); e.remove = true; } return;
+    if (e.st <= 0) { if (e.popcorn) burst(center(e), 26, [0xffffff, 0xfff6d5, 0xffe08a], { speed: 5, size: 0.22, life: 1.4 }); else burst(center(e), 12, 0x444444, { speed: 2 }); e.remove = true; } return;
   }
   if (e.state === 'disabled') {
     e.vel.y -= 18 * dt; e.pos.y = Math.max(0, e.pos.y + e.vel.y * dt); if (e.pos.y === 0) { e.vel.y = 0; e.spinX = 0; e.obj.rotation.x *= 0.9; }
@@ -305,6 +344,7 @@ function updateEntity(e, dt) {
     if (pd < e.r + player.r) pushPlayer(e, pd, pdx, pdz);
     return;
   }
+  if (e.state === 'abducted' || e.state === 'held') return; // driven by Lucky / TheHannah
   if (e.state === 'down') { e.st -= dt; if (e.st <= 0) { e.state = 'panic'; e.st = 5; e.obj.rotation.x = 0; } return; }
   if (e.state === 'stunned') { e.st -= dt; e.heading += dt * 14; e.obj.rotation.y = e.heading; if (e.st <= 0) e.state = 'ok'; return; }
 
@@ -316,7 +356,17 @@ function updateEntity(e, dt) {
       s = pd < scary ? flee(e, player.pos.x, player.pos.z, 4, dt) : wander(e, dt, c.speed);
       if (Math.random() < dt * 0.15 && pd < 25) sfx.cluck(); break;
     case 'cat': s = pd < scary + 2 ? flee(e, player.pos.x, player.pos.z, 6, dt) : wander(e, dt, c.speed); break;
+    case 'blackcat': s = wander(e, dt, c.speed); if (Math.random() < dt * 0.05 && pd < 20) popup('mrrp.', e.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 'say'); break;
     case 'human': {
+      if (e.huddle && e.state !== 'panic') {
+        // cowering in the corner: crouch, shake, arms over heads, eyes on the chicken
+        e.heading = turnTo(e.heading, Math.atan2(player.pos.x - e.pos.x, player.pos.z - e.pos.z), dt * 3);
+        const P = e.obj.userData.parts, k = Math.sin(performance.now() / 70 + e.phase) * 0.12;
+        e.obj.scale.y = 0.82; P.armL.rotation.x = -2.6 + k; P.armR.rotation.x = -2.6 - k; P.armL.rotation.z = 0.5; P.armR.rotation.z = -0.5;
+        e.sayCD -= dt;
+        if (e.sayCD <= 0 && pd < 22) { e.sayCD = rand(7, 15); popup(HUDDLE_SAYS[Math.floor(Math.random() * HUDDLE_SAYS.length)], e.pos.clone().add(new THREE.Vector3(0, 2.1, 0)), 'say'); }
+        e.obj.rotation.y = e.heading; return;
+      }
       if (e.state === 'panic') { e.st -= dt; if (e.st <= 0) e.state = 'ok'; s = flee(e, player.pos.x, player.pos.z, 4.8, dt); }
       else if (pd < scary) { e.state = 'panic'; e.st = 4; sfx.scream(); }
       else s = wander(e, dt, c.speed);
@@ -394,13 +444,15 @@ function updateDog(e, dt, pd) {
 const keys = new Set(); let mouseFire = false, touchFire = false, actHeld = false, actConsumed = false, jumpQueued = false, started = false;
 const stick = { x: 0, y: 0, id: null }; let lookId = null, lookX = 0, lookY = 0, dragLook = false;
 addEventListener('keydown', e => {
-  if (!started) return;
+  if (!started || ending) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
   if (e.code === 'Space') jumpQueued = true;
   if (e.code === 'KeyE') actHeld = true;
   if (e.code === 'KeyT') tryRex();
+  if (e.code === 'KeyL') callLucky();
+  if (e.code === 'KeyC') cornStrike();
   if (e.code === 'KeyM') toast(toggleSound() ? 'SOUND ON' : 'SOUND OFF', 1);
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyE') { actHeld = false; actConsumed = false; } });
@@ -439,8 +491,17 @@ holdBtn('bZap', () => touchFire = true, () => touchFire = false);
 holdBtn('bJump', () => jumpQueued = true);
 holdBtn('bAct', () => actHeld = true, () => { actHeld = false; actConsumed = false; });
 holdBtn('bRex', () => tryRex());
+// power buttons: pointerdown for mouse + touch (no focus steal, so Space still jumps), click for keyboard users
+function powerBtn(id, fn) {
+  const b = $(id);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.blur(); if (started && !ending) fn(); });
+  b.addEventListener('click', e => { if (e.detail === 0 && started && !ending) fn(); });
+}
+powerBtn('bLucky', () => callLucky());
+powerBtn('bCorn', () => cornStrike());
+$('again').addEventListener('click', () => resetGame());
 $('play').addEventListener('click', () => {
-  initAudio(); started = true; $('start').style.display = 'none'; clock = performance.now();
+  initAudio(); started = true; document.body.classList.add('playing'); $('start').style.display = 'none'; clock = performance.now();
   if (!isTouch) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {} }
   toast('CAUSE CHAOS', 1.6); sfx.cluck();
 });
@@ -530,7 +591,7 @@ function rayBox(w) {
 }
 let firing = false, aimed = null;
 function updateLaser(dt) {
-  firing = started && (mouseFire || touchFire || keys.has('KeyF'));
+  firing = started && !ending && (mouseFire || touchFire || keys.has('KeyF'));
   const res = pick(); aimed = res.e;
   $('cross').classList.toggle('on', !!aimed);
   sfx.laser(firing, player.isRex);
@@ -547,10 +608,11 @@ function updateLaser(dt) {
   if (Math.random() < 0.7) burst(res.point, 1, [0xffd000, 0xff4a1a, 0xffffff], { speed: 4, size: 0.08, life: 0.4 });
   if (res.e) {
     const e = res.e;
+    if (e.type === 'blackcat') { triggerHannah(e); return; }
     if (e.type === 'dog') { if (e.state !== 'stunned') { e.state = 'stunned'; e.st = 1.2; sfx.bark(); popup('YELP!', center(e).add(new THREE.Vector3(0, 1, 0)), 'red'); } }
     else { e.hp -= dt * (player.isRex ? 3 : 1); if (e.type === 'car' && Math.random() < 0.3) burst(res.point, 1, 0x555555, { g: -2, life: 1.5, size: 0.3, speed: 1 }); if (e.hp <= 0) kill(e, 'laser'); }
   }
-  for (const o of entities) if (o.type === 'human' && o.alive && o.state === 'ok' && o.pos.distanceTo(res.point) < 8) { o.state = 'panic'; o.st = 4; }
+  for (const o of entities) if (o.type === 'human' && o.alive && o.state === 'ok' && !o.huddle && o.pos.distanceTo(res.point) < 8) { o.state = 'panic'; o.st = 4; }
 }
 
 // ---------- player update ----------
@@ -612,7 +674,7 @@ function stompRing() { burst(player.pos.clone().add(new THREE.Vector3(0, 0.2, 0)
 function updateCamera(dt) {
   const rex = player.isRex, ride = player.riding ? 0.9 : 0;
   const tgt = player.pos.clone(); tgt.y += (rex ? 5 : 1.3) + ride;
-  const dist = rex ? 15 : player.riding ? 7 : 6;
+  const dist = ending ? 8.5 : rex ? 15 : player.riding ? 7 : 6;
   const fx = Math.sin(yaw), fz = Math.cos(yaw);
   camera.position.set(tgt.x - fx * Math.cos(pitch) * dist, tgt.y + Math.sin(pitch) * dist, tgt.z - fz * Math.cos(pitch) * dist);
   if (camera.position.y < 0.4) camera.position.y = 0.4;
@@ -623,22 +685,314 @@ function updateCamera(dt) {
 }
 
 // ---------- respawn / loop ----------
-let respawnT = 3;
+// every type rolls on its own timer: respawnDelay, spawnChance and max all come from QUANTITIES
+const spawnT = {};
+let huddleT = QUANTITIES.human.huddleRespawnDelay, refillT = 0;
+const countOf = t => entities.filter(e => e.type === t && !e.remove && (e.alive || t === 'dog' || t === 'blackcat')).length;
 function respawn(dt) {
-  respawnT -= dt; if (respawnT > 0) return; respawnT = 2.5;
-  for (const t of Object.keys(CFG)) {
-    const n = entities.filter(e => e.type === t && (e.alive || e.type === 'dog')).length;
-    if (n < CFG[t].max) spawn(t);
+  for (const t of SPAWNABLE) {
+    const q = QUANTITIES[t]; if (!q.respawnDelay) continue;
+    spawnT[t] = (spawnT[t] ?? Math.min(3, q.respawnDelay)) - dt; if (spawnT[t] > 0) continue;
+    spawnT[t] = q.respawnDelay;
+    if (t === 'blackcat' && ending) continue;
+    if (countOf(t) < q.max && rollSpawn(t)) spawn(t);
   }
+  if (entities.some(e => e.huddle && e.alive)) huddleT = QUANTITIES.human.huddleRespawnDelay;
+  else if ((huddleT -= dt) <= 0) { spawnHuddle(); huddleT = QUANTITIES.human.huddleRespawnDelay; }
+  if (refillT > 0 && (refillT -= dt) <= 0) {
+    for (let i = 0; i < QUANTITIES.human.refill; i++) spawn('human', spawnNear(12, 26));
+    toast('MORE HUMANS!', 1.2);
+  }
+}
+
+// ---------- Lucky: call in the saucer, beam up a human ----------
+const beamGeo2 = new THREE.ConeGeometry(1, 1, 24, 1, true); beamGeo2.translate(0, -0.5, 0);
+const beamMat2 = new THREE.MeshBasicMaterial({ color: 0x9dff6a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+const tractor = new THREE.Mesh(beamGeo2, beamMat2); tractor.visible = false; scene.add(tractor);
+let lucky = null;
+function luckyTarget() {
+  let best = null, bd = ENTITIES.lucky.range;
+  for (const e of entities) if (e.type === 'human' && e.alive && !e.remove) { const d = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z); if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+function noHumans() {
+  toast('NO HUMANS LEFT!', 2.2); sfx.ufo();
+  popup("Lucky: Nobody left to beam up! Hang on, I'll go find more...", player.pos.clone().add(new THREE.Vector3(0, 2.6, 0)), 'say', 3.2);
+  if (refillT <= 0) refillT = QUANTITIES.human.refillDelay;
+}
+function callLucky() {
+  if (!started || ending) return;
+  if (lucky) { toast('LUCKY IS BUSY', 0.9); return; }
+  const tgt = luckyTarget(); if (!tgt) { noHumans(); return; }
+  const obj = ENTITIES.lucky.make();
+  obj.position.set(player.pos.x + Math.sin(yaw) * 60 + rand(-15, 15), 34, player.pos.z + Math.cos(yaw) * 60 + rand(-15, 15));
+  scene.add(obj); lucky = { obj, tgt, phase: 'in', t: 0 };
+  toast('CALLING LUCKY!', 1.4); sfx.ufo();
+}
+const hv = new THREE.Vector3();
+function updateLucky(dt) {
+  if (!lucky) return;
+  const L = lucky, o = L.obj, P = o.userData.parts, C = ENTITIES.lucky; L.t += dt;
+  o.rotation.y += dt * 2.5;
+  P.lucky.rotation.y = -o.rotation.y + Math.atan2(camera.position.x - o.position.x, camera.position.z - o.position.z);
+  P.lights.forEach((l, i) => l.material.color.setHSL((i / 10 + L.t * 0.8) % 1, 1, 0.6));
+  if (L.phase === 'in') {
+    if (!L.tgt || !L.tgt.alive || L.tgt.remove) {
+      L.tgt = luckyTarget();
+      if (!L.tgt) { L.phase = 'out'; L.t = 0; popup('Lucky: Huh. They all ran off!', o.position.clone().add(new THREE.Vector3(0, 1.6, 0)), 'say', 2.4); return; }
+    }
+    hv.set(L.tgt.pos.x, C.hover, L.tgt.pos.z);
+    const d = o.position.distanceTo(hv);
+    if (d > 0.001) o.position.addScaledVector(hv.clone().sub(o.position).normalize(), Math.min(d, Math.min(C.speed, d * 2.2 + 3) * dt));
+    if (d < 0.35) {
+      const h = L.tgt; h.alive = false; h.state = 'abducted'; h.obj.rotation.x = 0; h.huddle = false;
+      L.phase = 'beam'; L.t = 0; tractor.visible = true; sfx.beam(); toast('BEAM ME UP!', 1.8);
+      popup('Beam me up!', null, 'say beam', C.beamTime + 0.3, { v: h.pos, dy: 2.4 });
+    }
+  } else if (L.phase === 'beam') {
+    const h = L.tgt, k = Math.min(1, L.t / C.beamTime), HP = h.obj.userData.parts;
+    h.pos.y = (1 - Math.cos(Math.PI * k)) / 2 * (C.hover - 1.2);
+    h.obj.rotation.y += dt * 5; h.obj.scale.setScalar(1 - 0.65 * k);
+    HP.armL.rotation.x = HP.armR.rotation.x = -2.9; HP.legL.rotation.x = Math.sin(L.t * 14) * 0.6; HP.legR.rotation.x = -HP.legL.rotation.x;
+    tractor.position.set(o.position.x, o.position.y - 0.4, o.position.z);
+    tractor.scale.set(1.9, o.position.y - 0.4, 1.9); beamMat2.opacity = 0.28 + 0.12 * Math.sin(L.t * 20);
+    if (Math.random() < dt * 25) burst(new THREE.Vector3(o.position.x + rand(-1, 1), rand(0.2, C.hover - 1), o.position.z + rand(-1, 1)), 1, [0x9dff6a, 0xffffff], { g: -4, speed: 0.8, life: 0.9, size: 0.1 });
+    if (k >= 1) {
+      h.remove = true; tractor.visible = false; sfx.ding();
+      addScore(C.pts, o.position.clone().add(new THREE.Vector3(0, -1, 0)), 'ABDUCTED!', 'big'); bump('human');
+      popup('Lucky: Thanks, chicken!', o.position.clone().add(new THREE.Vector3(0, 1.6, 0)), 'say', 2.2);
+      L.phase = 'out'; L.t = 0;
+    }
+  } else {
+    o.position.y += dt * (6 + L.t * 25); o.position.x += Math.sin(o.rotation.y) * dt * 6;
+    if (L.t > 2.4) { scene.remove(o); lucky = null; }
+  }
+}
+
+// ---------- Corn Cannon Airstrike ----------
+const ringGeo = new THREE.RingGeometry(2.6, 3.2, 32);
+const ringMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
+const cobs = [], cornQueue = []; let cornT = 0;
+const cornBusy = () => cornQueue.length > 0 || cobs.length > 0;
+function centroid(list) { let x = 0, z = 0; for (const e of list) { x += e.pos.x; z += e.pos.z; } return { x: x / list.length, z: z / list.length }; }
+function cornTargets() {
+  const hum = entities.filter(e => e.type === 'human' && e.alive && !e.remove), ts = [];
+  const hud = hum.filter(e => e.huddle); if (hud.length) ts.push(centroid(hud));   // always hit the corner huddle
+  const near = hum.filter(e => Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 70);
+  const groups = near.map(e => near.filter(o => Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < 7)).sort((a, b) => b.length - a.length);
+  for (const g of groups) {
+    if (ts.length >= QUANTITIES.cornStrike.maxTargets) break;
+    const c = centroid(g); if (ts.every(t => Math.hypot(t.x - c.x, t.z - c.z) > 9)) ts.push(c);
+  }
+  if (!ts.length) ts.push({ x: player.pos.x + Math.sin(yaw) * 14, z: player.pos.z + Math.cos(yaw) * 14 });
+  return ts.slice(0, QUANTITIES.cornStrike.maxTargets);
+}
+function cornStrike() {
+  if (!started || ending) return;
+  if (cornBusy()) { toast('CORN CANNON RELOADING', 0.9); return; }
+  const Q = QUANTITIES.cornStrike, ts = cornTargets(); cornT = 0;
+  ts.forEach((t, ti) => {
+    const ring = new THREE.Mesh(ringGeo, ringMat); ring.rotation.x = -Math.PI / 2; ring.position.set(t.x, 0.08, t.z); scene.add(ring);
+    props.push({ mesh: ring, life: ti * 0.35 + Q.cobsPerTarget * 0.12 + 1.8 });
+    for (let i = 0; i < Q.cobsPerTarget; i++) cornQueue.push({ at: ti * 0.35 + i * 0.12 + 0.5, x: t.x + rand(-2.2, 2.2), z: t.z + rand(-2.2, 2.2) });
+  });
+  toast('CORN CANNON AIRSTRIKE!', 1.8); sfx.whistle();
+}
+const POPS = ['POP!', 'KA-CORN!', 'POPPED!', 'KERNEL PANIC!'];
+function cornBlast(x, y, z) {
+  const C = ENTITIES.cornStrike, p = new THREE.Vector3(x, y + 0.4, z);
+  burst(p, 24, [0xffffff, 0xfff6d5, 0xffe08a], { speed: 7, size: 0.24, g: 9, life: 1.5 });
+  burst(p, 10, [0xf6c90e, 0xffb300], { speed: 5, size: 0.12 });
+  burst(p, 8, [0xeeeeee, 0xdddddd], { speed: 2, g: -2, life: 1.2, size: 0.5, spread: 0.8 });
+  if (Math.random() < 0.5) popup(POPS[Math.floor(Math.random() * POPS.length)], p.clone().add(new THREE.Vector3(0, 1.5, 0)), 'big');
+  sfx.popcorn(); shake = Math.max(shake, 0.45 * Math.max(0, 1 - p.distanceTo(player.pos) / 50));
+  for (const o of entities) {
+    if (o.type !== 'human' || !o.alive) continue;
+    const d = Math.hypot(o.pos.x - x, o.pos.z - z);
+    if (d < C.blastRadius) popcornHuman(o); else if (d < C.knockRadius) { o.huddle = false; knockDown(o); }
+  }
+}
+function updateCorn(dt) {
+  if (cornQueue.length) {
+    cornT += dt;
+    for (let i = cornQueue.length - 1; i >= 0; i--) {
+      const q = cornQueue[i]; if (q.at > cornT) continue; cornQueue.splice(i, 1);
+      const m = ENTITIES.cornStrike.make(); m.position.set(q.x, 36 + rand(0, 6), q.z); m.rotation.set(rand(-0.4, 0.4), rand(0, 6), rand(-0.4, 0.4));
+      scene.add(m); cobs.push({ m, vy: -30, spin: rand(4, 9) });
+    }
+  }
+  for (let i = cobs.length - 1; i >= 0; i--) {
+    const c = cobs[i], m = c.m; c.vy -= 12 * dt; m.position.y += c.vy * dt; m.rotation.y += c.spin * dt;
+    if (Math.random() < dt * 20) burst(m.position, 1, [0xf6c90e, 0xffe08a], { g: 2, speed: 0.6, size: 0.08, life: 0.5 });
+    const gy = groundAt(m.position.x, m.position.z, m.position.y);
+    if (m.position.y <= gy + 0.3) { cornBlast(m.position.x, gy, m.position.z); scene.remove(m); cobs.splice(i, 1); }
+  }
+}
+
+// ---------- the train: comes through on a timer, derails if it hits the chicken ----------
+const TRK = ENTITIES.track, TE = ENTITIES.train, TQ = QUANTITIES.train;
+let train = null, trainWait = TQ.firstDelay;
+function spawnTrain(dir) {
+  if (train) return false;
+  dir = dir ?? (Math.random() < 0.5 ? 1 : -1);
+  const cars = TE.cars.map((k, i) => {
+    const m = TE.make(k, TE.carColors[i % TE.carColors.length]); m.rotation.order = 'YXZ'; m.rotation.y = dir > 0 ? 0 : Math.PI; scene.add(m);
+    return { m, vel: new THREE.Vector3(), spin: 0, tip: 0 };
+  });
+  train = { dir, x: -dir * (TRK.length / 2 + 6), cars, state: 'run', t: 0, hornCD: 0 };
+  placeTrain(); sfx.horn();
+  if (Math.abs(player.pos.z - TRK.z) < 45) toast('TRAIN COMING!', 1.4);
+  return true;
+}
+function placeTrain() { train.cars.forEach((c, i) => c.m.position.set(train.x - train.dir * i * TE.carGap, 0, TRK.z)); }
+function removeTrain(poof) {
+  if (!train) return;
+  for (const c of train.cars) { if (poof) burst(c.m.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 18, [0x555555, 0x888888], { speed: 3, size: 0.4 }); scene.remove(c.m); }
+  train = null; trainWait = TQ.respawnDelay;
+}
+function derailTrain() {
+  const T = train; T.state = 'wreck'; T.t = 0;
+  const front = new THREE.Vector3(T.x + T.dir * 2.9, 1.2, TRK.z);
+  sfx.crash(); shake = 1; flash(); toast('TRAIN DERAILED!', 2.2);
+  burst(front, 40, [0xff7b00, 0xffd000, 0x444444, 0xffffff], { speed: 9, size: 0.3 });
+  addScore(TE.pts, player.pos.clone().add(new THREE.Vector3(0, 3, 0)), 'DERAILED!', 'big');
+  popup('Bawk. Not today.', player.pos.clone().add(new THREE.Vector3(0, 2.2, 0)), 'say', 2.2);
+  const sgn = Math.random() < 0.5 ? 1 : -1;
+  T.cars.forEach((c, i) => {
+    const side = (i % 2 ? -1 : 1) * sgn;
+    const fwd = i === 0 ? 3 : TE.speed * Math.max(0.25, 0.85 - i * 0.15);
+    c.vel.set(T.dir * fwd, i === 0 ? 7 : rand(3, 5), side * (i === 0 ? 8 : rand(3, 6)));
+    c.tip = side * Math.PI / 2 * rand(0.85, 1.1); c.spin = rand(-1.2, 1.2);
+  });
+  player.vel.set(-T.dir * 3, 5, 0); player.onGround = false; // a little bounce; the chicken is fine
+}
+function updateTrain(dt) {
+  if (!train) { if ((trainWait -= dt) <= 0) { trainWait = TQ.respawnDelay; if (Math.random() < TQ.spawnChance) spawnTrain(); } return; }
+  const T = train; T.t += dt;
+  if (T.state === 'run') {
+    T.x += T.dir * TE.speed * dt; placeTrain();
+    for (const c of T.cars) c.m.userData.parts.wheels.forEach(w => w.rotation.y += TE.speed * dt * 2.4);
+    const eng = T.cars[0].m.position;
+    if (Math.random() < dt * 14) burst(new THREE.Vector3(eng.x + T.dir * 1.5, 3.9, eng.z), 1, [0x666666, 0x999999, 0xdddddd], { g: -3, speed: 1, life: 2, size: 0.45 });
+    T.hornCD -= dt;
+    const pd = Math.hypot(player.pos.x - eng.x, player.pos.z - eng.z);
+    if (pd < 40 && T.hornCD <= 0) { T.hornCD = 3.5; sfx.horn(); sfx.bell(); }
+    const front = T.x + T.dir * 2.9, rel = T.dir * (player.pos.x - front);
+    const onTrack = Math.abs(player.pos.z - TRK.z) < TRK.halfWidth && player.pos.y < 2.2 && !ending;
+    if (onTrack && rel <= 0.3 && rel > -2.5) { derailTrain(); return; }
+    // anything else on the rails gets shoved off
+    for (const o of entities) {
+      if (!o.alive || Math.abs(o.pos.z - TRK.z) > 1.6 || Math.abs(o.pos.x - T.x) > 3) continue;
+      o.pos.z = TRK.z + (o.pos.z >= TRK.z ? 2.8 : -2.8);
+      if (o.type === 'human') knockDown(o, 'TRAIN!');
+    }
+    if (T.dir * T.x > TRK.length / 2 + 8 + T.cars.length * TE.carGap) removeTrain(false);
+  } else {
+    for (const c of T.cars) {
+      const m = c.m; c.vel.y -= 18 * dt; m.position.addScaledVector(c.vel, dt);
+      if (m.position.y <= 0) { m.position.y = 0; c.vel.y = Math.abs(c.vel.y) > 3 ? -c.vel.y * 0.25 : 0; const f = Math.exp(-dt * 2.5); c.vel.x *= f; c.vel.z *= f; c.spin *= f; }
+      m.rotation.x += (c.tip - m.rotation.x) * Math.min(1, dt * 3); m.rotation.y += c.spin * dt;
+      if (Math.random() < dt * 3) burst(m.position.clone().add(new THREE.Vector3(0, 2, 0)), 1, [0x444444, 0x666666], { g: -2, speed: 0.6, life: 2.5, size: 0.5 });
+    }
+    if (T.t > TQ.wreckLinger) removeTrain(true);
+  }
+}
+
+// ---------- TheHannah: laser Azriel and it's game over ----------
+let ending = null, round = 1;
+function triggerHannah(cat) {
+  if (ending) return;
+  ending = { phase: 'enter', t: 0, cat, ph: 0 };
+  mouseFire = touchFire = false; keys.clear(); actHeld = false; sfx.laser(false, false);
+  if (player.riding) dismount();
+  if (player.isRex) { player.isRex = false; player.r = 0.45; player.rexT = 0; stats.charge = 0; player.chicken.visible = true; player.rex.visible = false; }
+  player.vel.set(0, 0, 0); player.pos.y = 0; collide(player.pos, player.r, 0);
+  player.chicken.position.copy(player.pos);
+  cat.state = 'held'; cat.heading = Math.atan2(player.pos.x - cat.pos.x, player.pos.z - cat.pos.z); cat.obj.rotation.y = cat.heading;
+  const h = ENTITIES.hannah.make(); h.rotation.order = 'YXZ';
+  const start = new THREE.Vector3(player.pos.x + Math.sin(yaw) * 13, 0, player.pos.z + Math.cos(yaw) * 13); collide(start, 0.4, 0);
+  h.position.copy(start); scene.add(h); ending.h = h;
+  popup('Mrrrow?!', center(cat).add(new THREE.Vector3(0, 0.8, 0)), 'say', 2); sfx.meow();
+  popup('AZRIEL?!', null, 'say', 2.2, { v: h.position, dy: 2.5 });
+  toast('UH OH...', 1.8);
+  document.body.classList.add('ending'); $('hint').style.display = 'none';
+  try { if (document.pointerLockElement) document.exitPointerLock(); } catch (err) {}
+}
+function walk(P, ph, amt) { const a = Math.sin(ph) * amt; P.legL.rotation.x = a; P.legR.rotation.x = -a; P.armL.rotation.x = -a; P.armR.rotation.x = a; }
+function showGameOver() {
+  $('hannahSays').textContent = ENTITIES.hannah.line; $('again').hidden = true;
+  $('gameover').classList.add('show'); sfx.gameover();
+}
+function carryChicken(E) {
+  // tucked under her arm, at her side, so she stays in view
+  const h = E.h, ch = player.chicken, CP = ch.userData.parts, fx = Math.sin(h.rotation.y), fz = Math.cos(h.rotation.y), rx = -fz, rz = fx;
+  ch.position.set(h.position.x + rx * 0.55 + fx * 0.1, 0.95 + Math.sin(E.t * 18) * 0.03, h.position.z + rz * 0.55 + fz * 0.1); ch.rotation.y = h.rotation.y + Math.PI / 2;
+  ch.scale.setScalar(0.8);
+  const f = Math.sin(performance.now() / 45) * 0.9; CP.wingL.rotation.z = -Math.abs(f) - 0.05; CP.wingR.rotation.z = Math.abs(f) + 0.05;
+  CP.legL.rotation.x = Math.sin(E.t * 16) * 0.7; CP.legR.rotation.x = -CP.legL.rotation.x;
+}
+function updateEnding(dt) {
+  const E = ending, h = E.h, P = h.userData.parts, C = ENTITIES.hannah, ch = player.chicken; E.t += dt;
+  pitch += (0.32 - pitch) * Math.min(1, dt * 3);
+  if (E.phase === 'enter') {
+    const dx = player.pos.x - h.position.x, dz = player.pos.z - h.position.z, d = Math.hypot(dx, dz);
+    h.rotation.y = Math.atan2(dx, dz); ch.rotation.y = Math.atan2(-dx, -dz);
+    if (d > 0.9) { const st = Math.min(d - 0.9, C.speed * dt); h.position.x += dx / d * st; h.position.z += dz / d * st; E.ph += dt * C.speed * 3; walk(P, E.ph, 0.6); }
+    if (E.t > 7 && d > 0.9) { h.position.set(player.pos.x - dx / d * 0.9, 0, player.pos.z - dz / d * 0.9); }
+    if (d <= 0.95 || E.t > 7) { E.phase = 'grab'; E.t = 0; sfx.cluck(); showGameOver(); }
+  } else if (E.phase === 'grab') {
+    P.legL.rotation.x = P.legR.rotation.x = 0; P.armL.rotation.x = -0.5; P.armR.rotation.x = -0.4; P.armR.rotation.z = -0.6; // hand on hip
+    carryChicken(E);
+    if (E.t > 1.2) $('again').hidden = false;
+    if (E.t > 3.2) { E.phase = 'leave'; E.t = 0; E.heading = yaw; }
+  } else if (E.phase === 'leave') {
+    h.rotation.y = turnTo(h.rotation.y, E.heading, dt * 4);
+    h.position.x += Math.sin(h.rotation.y) * C.leaveSpeed * dt; h.position.z += Math.cos(h.rotation.y) * C.leaveSpeed * dt;
+    collide(h.position, 0.4, 0); E.ph += dt * C.leaveSpeed * 3; walk(P, E.ph, 0.5); P.armL.rotation.x = -0.5;
+    carryChicken(E);
+    const cat = E.cat, rx = Math.cos(h.rotation.y), rz = -Math.sin(h.rotation.y);
+    const tx = h.position.x + rx * 0.8 - Math.sin(h.rotation.y) * 0.3, tz = h.position.z + rz * 0.8 - Math.cos(h.rotation.y) * 0.3;
+    const cdx = tx - cat.pos.x, cdz = tz - cat.pos.z, cd = Math.hypot(cdx, cdz), cs = Math.min(cd, 5 * dt);
+    if (cd > 0.01) { cat.pos.x += cdx / cd * cs; cat.pos.z += cdz / cd * cs; }
+    cat.heading = cd > 0.3 ? Math.atan2(cdx, cdz) : h.rotation.y; cat.obj.rotation.y = cat.heading; animLegs(cat, cs / dt, dt);
+    if (E.t > 9) { scene.remove(h); cat.remove = true; ch.visible = false; E.phase = 'gone'; }
+  }
+}
+function resetGame() {
+  for (const e of entities) scene.remove(e.obj); entities.length = 0;
+  for (const p of props) scene.remove(p.mesh); props.length = 0;
+  for (const p of pops) p.el.remove(); pops.length = 0;
+  for (const p of P) p.life = 0;
+  if (lucky) scene.remove(lucky.obj); lucky = null; tractor.visible = false;
+  for (const c of cobs) scene.remove(c.m); cobs.length = 0; cornQueue.length = 0;
+  if (ending && ending.h) scene.remove(ending.h); ending = null;
+  removeTrain(false); trainWait = TQ.firstDelay;
+  for (const k of Object.keys(stats)) if (k !== 'errors') stats[k] = 0;
+  allDone = false; objHTML = '';
+  Object.assign(player, { isRex: false, rexT: 0, r: 0.45, riding: null, knockCD: 0, onGround: true, flaps: 0, heading: Math.PI / 4 });
+  player.pos.set(10, 0, 10); player.vel.set(0, 0, 0);
+  player.chicken.visible = true; player.rex.visible = false; player.chicken.rotation.set(0, 0, 0); player.chicken.scale.setScalar(1);
+  yaw = Math.PI / 4; pitch = 0.25; carN = 0; trainT = 0; trainDog = null; refillT = 0;
+  huddleT = QUANTITIES.human.huddleRespawnDelay; for (const k of Object.keys(spawnT)) delete spawnT[k];
+  initWorld();
+  document.body.classList.remove('ending'); $('gameover').classList.remove('show');
+  started = true; clock = performance.now(); round++;
+  if (!isTouch) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {} }
+  toast('ROUND ' + round + ': CAUSE CHAOS', 1.6); sfx.cluck();
 }
 let clock = performance.now(), hudScore = -1;
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - clock) / 1000)); clock = now;
-  try {
-    updatePlayer(dt);
+  try { update(dt); renderer.render(scene, camera); } catch (err) { stats.errors++; console.error(err); }
+  requestAnimationFrame(frame);
+}
+function update(dt) {
+  {
+    if (ending) updateEnding(dt); else updatePlayer(dt);
     for (const e of entities) if (e !== player.riding) updateEntity(e, dt);
     for (let i = entities.length - 1; i >= 0; i--) if (entities[i].remove) { scene.remove(entities[i].obj); entities.splice(i, 1); }
-    updateCamera(dt); updateLaser(dt); updateAct(dt); respawn(dt);
+    updateCamera(dt); updateLaser(dt); if (!ending) updateAct(dt); respawn(dt); updateLucky(dt); updateCorn(dt); updateTrain(dt);
+    $('bLucky').classList.toggle('busy', !!lucky); $('bCorn').classList.toggle('busy', cornBusy());
     updateParticles(dt); updateProps(dt); updatePops(dt);
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
     if (hudScore !== stats.score) { hudScore = stats.score; $('pts').textContent = stats.score.toLocaleString(); }
@@ -647,9 +1001,7 @@ function frame(now) {
     $('meterLabel').textContent = player.isRex ? `T-Rex ${Math.ceil(player.rexT)}s` : stats.charge >= REX_COST ? (isTouch ? 'READY: tap REX' : 'READY: press T') : 'T-Rex charge';
     $('bRex').classList.toggle('ready', stats.charge >= REX_COST && !player.isRex);
     renderObj();
-    renderer.render(scene, camera);
-  } catch (err) { stats.errors++; console.error(err); }
-  requestAnimationFrame(frame);
+  }
 }
 updateCamera(0); requestAnimationFrame(frame);
 
@@ -670,5 +1022,17 @@ window.__chicken = {
     }
     return false;
   },
+  ENTITIES, QUANTITIES, CFG, rollSpawn, countOf,
+  lucky: () => callLucky(), corn: () => cornStrike(), restart: () => resetGame(), hannah: c => triggerHannah(c),
+  get luckyState() { return lucky ? { phase: lucky.phase, target: lucky.tgt && lucky.tgt.type } : null; },
+  get cornState() { return { queued: cornQueue.length, falling: cobs.length }; },
+  get ending() { return ending ? { phase: ending.phase, t: ending.t } : null; },
+  get started() { return started; }, get round() { return round; },
+  // advance the simulation without rendering (headless tests run at ~2 fps)
+  tick(sec, step = 1 / 30) { try { for (let t = 0; t < sec; t += step) update(step); } catch (err) { stats.errors++; console.error(err); } },
+  spawnTrain: d => spawnTrain(d), get trainState() { return train ? { state: train.state, x: train.x, dir: train.dir, t: train.t } : null; },
+  standOnTrack(x = 0) { player.pos.set(x, 0, TRK.z); player.vel.set(0, 0, 0); player.onGround = true; },
+  spawnBlackCat() { if (countOf('blackcat') >= QUANTITIES.blackcat.max) return true; const e = spawn('blackcat', new THREE.Vector3(player.pos.x + Math.sin(yaw) * 6, 0, player.pos.z + Math.cos(yaw) * 6)); return !!e; },
+  clearHumans() { for (const e of entities) if (e.type === 'human') { e.alive = false; e.remove = true; } },
   goTo(type) { const e = entities.find(x => x.type === type && x.alive); if (!e) return false; player.pos.set(e.pos.x + 1.2, 0, e.pos.z); return true; },
 };

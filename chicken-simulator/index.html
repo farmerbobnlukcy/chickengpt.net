@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%90%94%3C/text%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Chicken Simulator</title>
 <meta name="description" content="A laser-eyed chicken, one town, no rules. A Lotion Studios LLC chaos sim.">
@@ -54,6 +55,27 @@ body.touch #hint{bottom:170px}
 #play:active{transform:translateY(3px);box-shadow:0 2px 0 #7a0e0a}
 #start .foot{margin-top:18px;font-size:12px;opacity:.75}
 #start .foot a{color:#fff}
+.pop.beam{font:900 18px Impact,system-ui;background:#b6ff5c;color:#0b3d0b;border:2px solid #0b3d0b}
+#powers{position:fixed;left:14px;bottom:16px;display:none;gap:10px;z-index:3}
+body.playing #powers{display:flex}
+.pw{font:900 15px Impact,system-ui;letter-spacing:.04em;color:#fff;border:3px solid #000;border-radius:14px;padding:9px 14px;cursor:pointer;touch-action:none;box-shadow:0 4px 0 rgba(0,0,0,.55);-webkit-text-stroke:.5px #000}
+.pw kbd{font:700 11px ui-monospace,monospace;background:rgba(0,0,0,.35);border-radius:4px;padding:1px 5px;margin-left:6px;-webkit-text-stroke:0}
+.pw:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.55)}
+.pw.busy{opacity:.45}
+#bLucky{background:#2fa84f}
+#bCorn{background:#e0a100}
+body.touch #powers{top:124px;bottom:auto;flex-direction:column;gap:8px}
+body.touch .pw{font-size:13px;padding:8px 10px}
+body.touch .pw kbd{display:none}
+body.ending #powers,body.ending #touch,body.ending #cross{display:none}
+#gameover{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding:7vh 16px 0;background:linear-gradient(rgba(20,0,30,.55),rgba(20,0,30,0) 70%);z-index:6;box-sizing:border-box}
+#gameover.show{display:flex}
+.bubble{position:relative;max-width:560px;background:#fff;color:#111;border:4px solid #1c1024;border-radius:22px;padding:14px 18px 16px;box-shadow:0 6px 0 rgba(0,0,0,.45);font:700 clamp(14px,2.4vw,18px)/1.4 system-ui}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-22px;margin-left:-14px;border:14px solid transparent;border-top:12px solid #1c1024}
+.bubble .who{display:block;font:900 15px Impact,system-ui;letter-spacing:.06em;color:#8e44ad;margin-bottom:4px}
+#again{margin-top:36px;font:900 24px Impact,system-ui;letter-spacing:.05em;padding:12px 40px;border-radius:999px;border:3px solid #000;background:#ff3b30;color:#fff;cursor:pointer;box-shadow:0 5px 0 #7a0e0a}
+#again[hidden]{display:none}
+#again:active{transform:translateY(3px);box-shadow:0 2px 0 #7a0e0a}
 .touchonly{display:none}body.touch .touchonly{display:block}body.touch .deskonly{display:none}
 </style>
 </head>
@@ -75,6 +97,14 @@ body.touch #hint{bottom:170px}
   <button class="tb" id="bAct">DOG</button>
   <button class="tb" id="bRex">REX</button>
 </div>
+<div id="powers">
+  <button class="pw" id="bLucky" type="button" aria-label="Call Lucky">&#128760; CALL LUCKY<kbd>L</kbd></button>
+  <button class="pw" id="bCorn" type="button" aria-label="Corn Cannon Airstrike">&#127805; CORN CANNON<kbd>C</kbd></button>
+</div>
+<div id="gameover" role="dialog" aria-live="assertive" aria-label="Game over">
+  <div class="bubble"><span class="who">THEHANNAH</span><span id="hannahSays"></span></div>
+  <button id="again" type="button" hidden>PLAY AGAIN</button>
+</div>
 <div id="start">
   <div class="card">
     <h1>CHICKEN<br>SIMULATOR</h1>
@@ -85,13 +115,18 @@ body.touch #hint{bottom:170px}
       <li><kbd>Space</kbd> jump, press again in the air to flap</li>
       <li><kbd>E</kbd> hold near a dog to train it, then ride it</li>
       <li><kbd>T</kbd> turn into a T-Rex when the meter is full</li>
+      <li><kbd>L</kbd> call Lucky's saucer, <kbd>C</kbd> corn cannon airstrike</li>
       <li><kbd>M</kbd> sound on or off, <kbd>Esc</kbd> free the mouse</li>
+      <li>Stand on the train tracks if you dare.</li>
+      <li>Whatever you do, leave the black cat alone.</li>
     </ul>
     <ul class="touchonly">
       <li>Left stick walks. Drag anywhere else to look.</li>
       <li>Hold <b>ZAP</b> for laser eyes. <b>JUMP</b> twice to flap.</li>
       <li>Hold <b>DOG</b> next to a dog to train it, tap to ride.</li>
       <li><b>REX</b> lights up when the meter is full.</li>
+      <li><b>CALL LUCKY</b> and <b>CORN CANNON</b> sit under the score.</li>
+      <li>Whatever you do, leave the black cat alone.</li>
     </ul>
     <div><button id="play">PLAY</button></div>
     <p class="foot">Prototype build. <a href="https://chickengpt.net">chickengpt.net</a> &middot; a Lotion Studios LLC property</p>

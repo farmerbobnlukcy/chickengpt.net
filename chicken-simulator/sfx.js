@@ -61,5 +61,13 @@ export const sfx = {
   flap() { noise(0.1, 0.25, 700); },
   stomp() { tone('sine', 90, 35, 0.3, 0.7); noise(0.2, 0.4, 300); },
   roar() { tone('sawtooth', 140, 55, 1.4, 0.5); tone('sawtooth', 210, 70, 1.2, 0.3); noise(1.3, 0.5, 600); },
+  ufo() { for (let i = 0; i < 4; i++) tone('sine', 420 + i * 60, 900 - i * 40, 0.3, 0.18, i * 0.25); },
+  beam() { tone('triangle', 200, 1400, 2.4, 0.22); tone('sine', 300, 1800, 2.4, 0.12, 0.05); },
+  whistle() { tone('sine', 1800, 500, 1.1, 0.15); tone('sine', 1500, 420, 1.1, 0.1, 0.3); },
+  popcorn() { for (let i = 0; i < 5; i++) noise(0.06, 0.45, 3000, i * 0.05 + Math.random() * 0.03); tone('sine', 140, 50, 0.4, 0.5); },
+  gameover() { [392, 370, 349, 262].forEach((f, i) => tone('triangle', f, f * 0.98, i === 3 ? 0.9 : 0.35, 0.3, i * 0.38)); },
+  horn() { tone('sawtooth', 311, 305, 0.9, 0.18); tone('sawtooth', 392, 385, 0.9, 0.14); },
+  bell() { for (let i = 0; i < 6; i++) tone('square', 1250, 1200, 0.12, 0.12, i * 0.28); },
+  crash() { noise(1.2, 0.9, 700); tone('square', 600, 80, 0.8, 0.3); tone('sine', 90, 30, 1.0, 0.7, 0.1); noise(0.5, 0.5, 3000, 0.35); },
   ding() { tone('sine', 880, 880, 0.15, 0.3); tone('sine', 1320, 1320, 0.25, 0.3, 0.12); },
 };

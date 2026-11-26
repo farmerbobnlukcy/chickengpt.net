@@ -102,15 +102,17 @@ export function makeDog(color = 0x9b6a3c) {
   return g;
 }
 
-export function makeCat(color = 0xe08a2e) {
+export function makeCat(color = 0xe08a2e, opts = {}) {
+  const eyes = opts.eyes ?? 0x2ecc40;
   const g = new THREE.Group();
   part('box', color, 0.32, 0.3, 0.7, 0, 0.42, 0, g);
   const head = pivot(0, 0.68, 0.4, g);
   part('sph', color, 0.2, 0.18, 0.18, 0, 0, 0, head);
   part('cone', color, 0.07, 0.15, 0.05, 0.11, 0.18, 0, head);
   part('cone', color, 0.07, 0.15, 0.05, -0.11, 0.18, 0, head);
-  part('sph', 0x2ecc40, 0.04, 0.05, 0.03, 0.08, 0.03, 0.16, head);
-  part('sph', 0x2ecc40, 0.04, 0.05, 0.03, -0.08, 0.03, 0.16, head);
+  part('sph', opts.eyes ? mat(eyes, { emissive: eyes, emissiveIntensity: 0.6 }) : eyes, 0.04, 0.05, 0.03, 0.08, 0.03, 0.16, head);
+  part('sph', opts.eyes ? mat(eyes, { emissive: eyes, emissiveIntensity: 0.6 }) : eyes, 0.04, 0.05, 0.03, -0.08, 0.03, 0.16, head);
+  if (opts.collar) { const c = part('cyl', opts.collar, 0.17, 0.05, 0.17, 0, 0.6, 0.3, g); c.rotation.x = 0.5; part('sph', 0xffd84a, 0.04, 0.04, 0.04, 0, 0.53, 0.45, g); }
   part('sph', 0xff8fa3, 0.025, 0.02, 0.02, 0, -0.03, 0.19, head);
   const tail = pivot(0, 0.5, -0.35, g);
   part('cyl', color, 0.035, 0.55, 0.035, 0, 0.25, -0.1, tail).rotation.x = -0.4;
@@ -148,6 +150,115 @@ export function makeHuman() {
   part('box', skin, 0.14, 0.6, 0.14, 0, -0.3, 0, armR);
   g.userData.parts = { head, legL, legR, armL, armR, mouth };
   g.userData.height = 1.9;
+  return g;
+}
+
+// TheHannah: long dark hair, dark outfit, same blocky cartoon build as the townsfolk.
+export function makeHannah() {
+  const g = new THREE.Group();
+  const skin = 0xf0c8a0, hair = 0x120c10, top = 0x2b1a38, skirt = 0x1c1024, accent = 0x8e44ad;
+  const legL = pivot(0.13, 0.85, 0, g), legR = pivot(-0.13, 0.85, 0, g);
+  for (const l of [legL, legR]) {
+    part('box', 0x22202a, 0.18, 0.85, 0.2, 0, -0.42, 0, l);
+    part('box', 0x0b0b0b, 0.22, 0.16, 0.34, 0, -0.82, 0.05, l);
+  }
+  part('cone', skirt, 0.42, 0.55, 0.36, 0, 0.98, 0, g).rotation.x = Math.PI; // flared skirt
+  part('box', top, 0.5, 0.6, 0.28, 0, 1.24, 0, g);
+  part('box', accent, 0.52, 0.06, 0.3, 0, 1.0, 0, g); // belt
+  const head = pivot(0, 1.72, 0, g);
+  part('sph', skin, 0.2, 0.23, 0.2, 0, 0, 0, head);
+  part('sph', hair, 0.23, 0.22, 0.23, 0, 0.07, -0.03, head);            // crown
+  part('box', hair, 0.44, 1.0, 0.14, 0, -0.48, -0.14, head);            // long hair down the back
+  part('box', hair, 0.08, 0.7, 0.12, 0.2, -0.3, 0.02, head);            // side locks
+  part('box', hair, 0.08, 0.7, 0.12, -0.2, -0.3, 0.02, head);
+  part('box', hair, 0.36, 0.08, 0.1, 0, 0.15, 0.15, head);              // bangs
+  part('sph', 0x111111, 0.03, 0.04, 0.02, 0.07, 0.02, 0.19, head);
+  part('sph', 0x111111, 0.03, 0.04, 0.02, -0.07, 0.02, 0.19, head);
+  part('box', 0x111111, 0.07, 0.015, 0.02, 0.07, 0.08, 0.195, head).rotation.z = -0.35; // stern brows
+  part('box', 0x111111, 0.07, 0.015, 0.02, -0.07, 0.08, 0.195, head).rotation.z = 0.35;
+  const mouth = part('box', 0x6a2040, 0.08, 0.02, 0.02, 0, -0.1, 0.19, head);
+  const armL = pivot(0.33, 1.5, 0, g), armR = pivot(-0.33, 1.5, 0, g);
+  for (const a of [armL, armR]) { part('box', top, 0.15, 0.3, 0.15, 0, -0.15, 0, a); part('box', skin, 0.12, 0.32, 0.12, 0, -0.45, 0, a); }
+  g.userData.parts = { head, legL, legR, armL, armR, mouth };
+  g.userData.height = 1.95;
+  return g;
+}
+
+// Lucky's little flying saucer, with Lucky in the bubble.
+export function makeSaucer() {
+  const g = new THREE.Group();
+  part('sph', 0xc9d1d9, 2.3, 0.42, 2.3, 0, 0, 0, g);
+  part('cyl', 0x7d8a96, 1.2, 0.25, 1.2, 0, -0.3, 0, g);
+  part('cyl', mat(0x9dff6a, { emissive: 0x4caf50 }), 0.7, 0.08, 0.7, 0, -0.44, 0, g);
+  const lucky = pivot(0, 0.55, 0, g);
+  part('sph', 0x7ddc5a, 0.38, 0.42, 0.36, 0, 0, 0, lucky);
+  part('sph', 0x111111, 0.12, 0.17, 0.06, 0.15, 0.05, 0.3, lucky).rotation.z = 0.4;
+  part('sph', 0x111111, 0.12, 0.17, 0.06, -0.15, 0.05, 0.3, lucky).rotation.z = -0.4;
+  part('sph', 0x3a7a2a, 0.08, 0.025, 0.03, 0, -0.2, 0.33, lucky);
+  for (const x of [0.16, -0.16]) {
+    part('cyl', 0x7ddc5a, 0.025, 0.35, 0.025, x, 0.5, 0, lucky).rotation.z = -x;
+    part('sph', mat(0xffe14a, { emissive: 0xffaa00 }), 0.07, 0.07, 0.07, x * 1.6, 0.68, 0, lucky);
+  }
+  part('sph', new THREE.MeshLambertMaterial({ color: 0xaee9ff, transparent: true, opacity: 0.38, depthWrite: false }), 0.85, 0.8, 0.85, 0, 0.35, 0, g);
+  const lights = [];
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2;
+    lights.push(part('sph', new THREE.MeshBasicMaterial({ color: 0xffffff }), 0.13, 0.13, 0.13, Math.sin(a) * 2.05, -0.05, Math.cos(a) * 2.05, g));
+  }
+  g.userData.parts = { lucky, lights };
+  return g;
+}
+
+export function makeCorn() {
+  const g = new THREE.Group();
+  part('cyl', 0xf6c90e, 0.24, 1.0, 0.24, 0, 0, 0, g);
+  part('sph', 0xf6c90e, 0.24, 0.2, 0.24, 0, 0.5, 0, g);
+  for (let i = 0; i < 3; i++) { const h = part('cone', 0x5fae3a, 0.14, 0.9, 0.08, Math.sin(i * 2.1) * 0.2, -0.35, Math.cos(i * 2.1) * 0.2, g); h.rotation.set(Math.cos(i * 2.1) * 0.5, 0, -Math.sin(i * 2.1) * 0.5); }
+  return g;
+}
+
+// Train track: two steel rails on wooden ties, running along X. len = total length.
+export function makeTrack(len = 230) {
+  const g = new THREE.Group();
+  part('box', 0x8a7a66, len, 0.12, 3.6, 0, 0.06, 0, g);                       // gravel bed
+  for (const z of [0.72, -0.72]) part('box', 0xb8bcc2, len, 0.14, 0.12, 0, 0.27, z, g); // rails
+  const n = Math.floor(len / 1.4), ties = new THREE.InstancedMesh(G.box, mat(0x5b3a1e), n), d = new THREE.Object3D();
+  for (let i = 0; i < n; i++) { d.position.set(-len / 2 + i * 1.4 + 0.7, 0.15, 0); d.scale.set(0.35, 0.12, 2.4); d.updateMatrix(); ties.setMatrixAt(i, d.matrix); }
+  g.add(ties);
+  g.userData.height = 0.3;
+  return g;
+}
+
+// One train car facing +X. kind: 'engine' | 'box' | 'caboose'.
+export function makeTrainCar(kind = 'box', color = 0x8e2b1e) {
+  const g = new THREE.Group();
+  part('box', 0x222222, 4.8, 0.35, 2.3, 0, 0.75, 0, g);                       // chassis
+  const wheels = [];
+  for (const x of [-1.6, -0.6, 0.6, 1.6]) for (const z of [1.05, -1.05]) {
+    const w = part('cyl', 0x333333, 0.42, 0.18, 0.42, x, 0.45, z, g); w.rotation.x = Math.PI / 2; wheels.push(w);
+  }
+  if (kind === 'engine') {
+    const boiler = part('cyl', 0x1f1f1f, 0.95, 3.0, 0.95, 0.6, 1.9, 0, g); boiler.rotation.z = Math.PI / 2;
+    part('cyl', 0xd4a017, 0.97, 0.15, 0.97, 1.4, 1.9, 0, g).rotation.z = Math.PI / 2;  // brass band
+    part('cyl', 0x111111, 0.3, 1.0, 0.3, 1.5, 3.1, 0, g);                              // smokestack
+    part('cone', 0x111111, 0.45, 0.4, 0.45, 1.5, 3.65, 0, g).rotation.x = Math.PI;
+    part('box', color, 1.6, 2.2, 2.2, -1.5, 2.0, 0, g);                                // cab
+    part('box', 0x111111, 1.8, 0.2, 2.4, -1.5, 3.15, 0, g);                            // cab roof
+    part('box', 0x9fd3f0, 0.05, 0.6, 1.2, -0.68, 2.4, 0, g);                           // cab window
+    part('sph', mat(0xfff6b0, { emissive: 0xffd84a }), 0.25, 0.25, 0.12, 2.15, 1.95, 0, g); // headlamp
+    const cc = part('cone', 0xb71c1c, 0.9, 0.8, 1.1, 2.55, 0.75, 0, g); cc.rotation.z = -Math.PI / 2; // cow catcher
+  } else if (kind === 'caboose') {
+    part('box', 0xc62828, 4.2, 2.0, 2.2, 0, 1.95, 0, g);
+    part('box', 0xc62828, 1.6, 0.8, 1.6, 0, 3.3, 0, g);
+    part('box', 0x111111, 4.5, 0.15, 2.4, 0, 3.0, 0, g);
+    for (const x of [-1.2, 1.2]) part('box', 0xfff3b0, 0.6, 0.5, 0.05, x, 2.2, 1.11, g);
+  } else {
+    part('box', color, 4.4, 2.2, 2.2, 0, 2.05, 0, g);
+    part('box', 0x111111, 4.6, 0.15, 2.4, 0, 3.2, 0, g);
+    part('box', 0x5a1a12, 1.4, 1.7, 0.05, 0, 1.95, 1.12, g);
+  }
+  g.userData.parts = { wheels };
+  g.userData.height = 3.6;
   return g;
 }
 

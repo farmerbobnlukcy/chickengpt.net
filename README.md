@@ -43,3 +43,9 @@ takes to hatch gets the day-by-day answer.
 ## Neil the Nightcrawler
 
 Neil is embedded from the central Neil Worker with `<script src="https://neil.brainnetwork.us/neil.js" defer></script>`. His lines, routines and this site's entry live in the `neil-nightcrawler` repo (`src/data.json`), not here.
+
+## Chicken Simulator entity tables
+
+`chicken-simulator/entities.js` holds the two tables the game reads: `ENTITIES` (what each thing is:
+name, type, look, behavior, model and stats) and `QUANTITIES` (max on screen, starting count, spawn
+chance, respawn delay). Tune counts and rarity there. Black cats (Azriel) are rare by default.
