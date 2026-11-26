@@ -575,6 +575,19 @@ const CHICKEN_911 = "https://raising-chickens.org/chicken-911.php";
 const EGGS = [
   /* the Red Room: a red door, clucking, "UNAUTHORIZED PERSON", back to the terminal */
   [/\bred\s*room\b/i, () => redRoom()],
+  /* the chat code: the old cheat code, typed out in words (arrows don't count, it must be spelled out) */
+  [/\bup\W+up\W+down\W+down\W+left\W+right\W+left\W+right\W+b\W+a\W+(b\W+a|start)\b/i, async () => {
+    glitch("flicker", 900);
+    await say("[CHEAT CODE ACCEPTED]", "sys", null, 24);
+    await say("CHICKENGPT: ...You remembered. +30 lives. The coop owes you one.", "bot", null, 26);
+    const lac = document.getElementById("lac");
+    if (lac) { lac.style.transition = "color .4s"; lac.style.color = "#ff2a2a"; setTimeout(() => { lac.style.color = ""; }, 2400); }
+  }],
+  /* the hint: asking about the clock, a code or a cheat */
+  [/\b(lac|clock|coop\s+time|cheat(\s*codes?)?|codes?|hint|secret)\b/i, async () => {
+    await say("CHICKENGPT: There is a code. Are you old enough to remember it?", "bot");
+    await say("CHICKENGPT: It has to be spelled out for us chickens. We don't have arrow keys. We have feet.", "bot", null, 26);
+  }],
   /* the secret code: the back room, Chicken Hollar at /vip/ */
   [/\bvelvet\s*rope\b/i, async () => {
     glitch("flicker", 700);
