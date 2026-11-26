@@ -1,4 +1,7 @@
-# keep local/dev files out of the published static assets
+# keep local/dev/repo files out of the published static assets
+.git/
+.gitignore
+wrangler.toml
 node_modules/
 .wrangler/
 .dev.vars
