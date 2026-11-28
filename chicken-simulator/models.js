@@ -414,3 +414,36 @@ export function makePoop() {
   g.userData.height = 0.35;
   return g;
 }
+
+// Blocky Steve: a cube-headed miner built only from boxes (no textures), facing +Z like everything else.
+export function makeSteve() {
+  const g = new THREE.Group();
+  const skin = 0xc69a72, hair = 0x4a2f1b, shirt = 0x14a5a5, pants = 0x3a3ab0, shoes = 0x5a5a5a;
+  const legL = pivot(0.13, 0.78, 0, g), legR = pivot(-0.13, 0.78, 0, g);
+  for (const l of [legL, legR]) {
+    part('box', pants, 0.25, 0.7, 0.25, 0, -0.35, 0, l);
+    part('box', shoes, 0.25, 0.1, 0.25, 0, -0.73, 0, l);
+  }
+  part('box', shirt, 0.5, 0.72, 0.25, 0, 1.14, 0, g);                 // torso
+  const head = pivot(0, 1.75, 0, g);
+  part('box', skin, 0.5, 0.5, 0.5, 0, 0, 0, head);                    // the cube head
+  part('box', hair, 0.52, 0.13, 0.52, 0, 0.2, 0, head);               // hair on top
+  part('box', hair, 0.52, 0.4, 0.08, 0, 0.03, -0.23, head);           // hair down the back
+  part('box', hair, 0.08, 0.14, 0.52, 0.23, 0.12, 0, head);           // sideburns
+  part('box', hair, 0.08, 0.14, 0.52, -0.23, 0.12, 0, head);
+  // the pixel face, a few flat squares on the front
+  for (const x of [0.13, -0.13]) {
+    part('box', 0xffffff, 0.12, 0.06, 0.02, x, 0.01, 0.255, head);    // eye white
+    part('box', 0x4b3a8c, 0.06, 0.06, 0.02, x + (x > 0 ? -0.03 : 0.03), 0.01, 0.262, head); // pupil
+  }
+  part('box', 0x8f5f40, 0.12, 0.06, 0.03, 0, -0.07, 0.255, head);     // nose
+  const mouth = part('box', 0x6b3e26, 0.24, 0.05, 0.02, 0, -0.15, 0.255, head);
+  const armL = pivot(0.37, 1.48, 0, g), armR = pivot(-0.37, 1.48, 0, g);
+  for (const a of [armL, armR]) {
+    part('box', shirt, 0.23, 0.25, 0.25, 0, -0.12, 0, a);             // short sleeve
+    part('box', skin, 0.22, 0.5, 0.23, 0, -0.5, 0, a);
+  }
+  g.userData.parts = { head, legL, legR, armL, armR, mouth };
+  g.userData.height = 2.0;
+  return g;
+}

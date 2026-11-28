@@ -1,5 +1,15 @@
-// Tiny synthesized sound kit. Nothing to download.
+// Tiny synthesized sound kit. Nothing to download, except one optional clip:
+// sounds/lava_chicken.mp3 (a file the owner supplies). If it is missing or won't decode,
+// sfx.lavaChicken() plays a short synthesized placeholder jingle instead.
 let ctx = null, master = null, laser = null, on = true;
+const LAVA_URL = new URL('./sounds/lava_chicken.mp3', import.meta.url).href;
+let lavaBuf = null, lavaTried = false, lavaPlay = null;
+function loadLava() {
+  if (lavaTried || !ctx) return; lavaTried = true;
+  fetch(LAVA_URL).then(r => (r.ok ? r.arrayBuffer() : null))
+    .then(b => b && new Promise((ok, bad) => ctx.decodeAudioData(b, ok, bad)))
+    .then(buf => { if (buf) lavaBuf = buf; }).catch(() => { lavaBuf = null; });
+}
 
 export function initAudio() {
   try {
@@ -8,6 +18,7 @@ export function initAudio() {
       master = ctx.createGain(); master.gain.value = 0.35; master.connect(ctx.destination);
     }
     if (ctx.state === 'suspended') ctx.resume();
+    loadLava();
   } catch (e) { ctx = null; }
 }
 export function toggleSound() { on = !on; if (master) master.gain.value = on ? 0.35 : 0; return on; }
@@ -91,5 +102,24 @@ export const sfx = {
     return 32 * q;
   },
   rocket() { noise(0.6, 0.35, 1800); tone('sawtooth', 220, 900, 0.5, 0.12); },
+  // the Blocky Steve moment: the user's clip if it loaded, else an original placeholder jingle.
+  // Goes through master, so the M / sound toggle mutes it. Returns 'file', 'synth' or null (silent).
+  lavaChicken(clip = 6) {
+    if (!ctx || !on || ctx.state !== 'running') return null;
+    if (lavaPlay) { try { lavaPlay.stop(); } catch (e) {} lavaPlay = null; }
+    if (lavaBuf) {
+      const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime, len = Math.min(clip, lavaBuf.duration);
+      s.buffer = lavaBuf; g.gain.setValueAtTime(1.6, t);
+      g.gain.setValueAtTime(1.6, t + Math.max(0, len - 0.6)); g.gain.linearRampToValueAtTime(0.0001, t + len);
+      s.connect(g); g.connect(master); s.start(t); s.stop(t + len + 0.05);
+      s.onended = () => { if (lavaPlay === s) lavaPlay = null; }; lavaPlay = s;
+      return 'file';
+    }
+    // placeholder: a bubbly rising arpeggio and a lava "bloop" (original, not any real song)
+    [262, 330, 392, 523, 392, 523, 659].forEach((f, i) => tone('square', f, f, 0.13, 0.13, i * 0.12));
+    tone('sine', 180, 60, 0.5, 0.35, 0.9); noise(0.3, 0.25, 700, 0.95);
+    return 'synth';
+  },
+  get lavaLoaded() { return !!lavaBuf; },
   ding() { tone('sine', 880, 880, 0.15, 0.3); tone('sine', 1320, 1320, 0.25, 0.3, 0.12); },
 };

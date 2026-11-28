@@ -76,6 +76,8 @@ export const DIALOGUE = {
     standoff: ['I play chicken with the train!', 'Chicken with the train, train!', 'Chicken with the train, train!'],
     // the moment the lasers and rockets go
     standoffFire: ['Choo-choo THIS.', 'Last stop.', 'End of the line.'],
+    // right after he lasers Blocky Steve into a poof
+    steveBust: "That's enough of that crap. Speaking of which, how many megatons of TNT is required to cause Yellowstone to erupt?",
   },
 
   // ---- Regular townsfolk ----

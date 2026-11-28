@@ -285,7 +285,7 @@ function chickenSay(text, force = false, life = 2.2) {
 }
 let joke = null, cadence = null, sprintT = 0, cadenceCD = rand(20, 35);
 function updateChatter(dt) {
-  chickCD -= dt; cadenceCD -= dt; if (ending || !started || standoff) return;
+  chickCD -= dt; cadenceCD -= dt; if (ending || !started || standoff || bust) return;
   // the joke: setup, a beat, then the punchline
   if (joke && (joke.t -= dt) <= 0) { chickenSay(joke.punch, true, 3); joke = null; chatterT = rand(14, 24); return; }
   // the running cadence: after a few seconds of sprinting, now and then, one line at a time
@@ -304,7 +304,7 @@ function updateChatter(dt) {
 }
 
 function kill(e, how) {
-  if (!e.alive || e.type === 'dog' || e.type === 'blackcat') return;
+  if (!e.alive || e.type === 'dog' || e.type === 'blackcat' || e.type === 'steve') return;
   e.alive = false; const c = center(e), up = c.clone().add(new THREE.Vector3(0, 1, 0));
   if (how === 'stomp' && e.type !== 'car') {
     e.state = 'pancake'; e.st = 0.9; e.obj.scale.y = 0.08; sfx.stomp();
@@ -489,6 +489,18 @@ function updateEntity(e, dt) {
       break;
     }
     case 'dog': s = updateDog(e, dt, pd); break;
+    case 'steve': {
+      if (e.state === 'busted') { // frozen in the scene: faces the chicken, shakes while lasered
+        e.heading = turnTo(e.heading, Math.atan2(-pdx, -pdz), dt * 6); e.obj.rotation.y = e.heading;
+        const P = e.obj.userData.parts, z = bust && bust.laser;
+        e.obj.rotation.z = z ? Math.sin(simT * 55) * 0.09 : 0; P.armL.rotation.x = P.armR.rotation.x = z ? -2.7 : 0;
+        return;
+      }
+      // drift toward the chicken with a little wobble, so he wanders in rather than beelines
+      e.t -= dt; if (!e.wob || e.t <= 0) { e.wob = { x: rand(-7, 7), z: rand(-7, 7) }; e.t = rand(2, 4); }
+      const w = pd < 10 ? 0 : 1;
+      s = steer(e, player.pos.x + e.wob.x * w, player.pos.z + e.wob.z * w, c.speed, dt); break;
+    }
     case 'car': {
       const w = e.loop[e.wi]; if (Math.hypot(w[0] - e.pos.x, w[1] - e.pos.z) < 3) e.wi = (e.wi + 1) % 4;
       const want = Math.atan2(w[0] - e.pos.x, w[1] - e.pos.z); e.heading = turnTo(e.heading, want, dt * 2.5);
@@ -584,13 +596,14 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
+  if (e.code === 'KeyM') toast(toggleSound() ? 'SOUND ON' : 'SOUND OFF', 1);
+  if (bust) return; // input locked: the chicken is busy with Blocky Steve
   if (e.code === 'Space') jumpQueued = true;
   if (e.code === 'KeyE') actHeld = true;
   if (e.code === 'KeyT') tryRex();
   if (e.code === 'KeyL') callLucky();
   if (e.code === 'KeyC') cornStrike();
   if (e.code === 'KeyP' && !player.isRex) dropPoop();
-  if (e.code === 'KeyM') toast(toggleSound() ? 'SOUND ON' : 'SOUND OFF', 1);
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyE') { actHeld = false; actConsumed = false; } });
 addEventListener('blur', () => { keys.clear(); mouseFire = false; touchFire = false; actHeld = false; });
@@ -604,11 +617,12 @@ canvas.addEventListener('mousedown', e => {
 addEventListener('mouseup', e => { if (e.button === 0) mouseFire = false; dragLook = false; });
 addEventListener('mousemove', e => {
   if (!started || isTouch) return;
-  if (document.pointerLockElement === canvas || dragLook) { yaw -= e.movementX * 0.0025; pitch = clamp(pitch + e.movementY * 0.0025, -0.3, 1.2); }
+  if (!bust && (document.pointerLockElement === canvas || dragLook)) { yaw -= e.movementX * 0.0025; pitch = clamp(pitch + e.movementY * 0.0025, -0.3, 1.2); }
 });
 canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || !started) return; lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY; });
 addEventListener('pointermove', e => {
-  if (e.pointerId === lookId) { yaw -= (e.clientX - lookX) * 0.006; pitch = clamp(pitch + (e.clientY - lookY) * 0.005, -0.3, 1.2); lookX = e.clientX; lookY = e.clientY; }
+  if (e.pointerId === lookId && !bust) { yaw -= (e.clientX - lookX) * 0.006; pitch = clamp(pitch + (e.clientY - lookY) * 0.005, -0.3, 1.2); lookX = e.clientX; lookY = e.clientY; }
+  if (e.pointerId === lookId) { lookX = e.clientX; lookY = e.clientY; }
   if (e.pointerId === stick.id) moveStick(e);
 });
 const endPtr = e => { if (e.pointerId === lookId) lookId = null; if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; $('knob').style.transform = ''; } };
@@ -631,8 +645,8 @@ holdBtn('bRex', () => tryRex());
 // power buttons: pointerdown for mouse + touch (no focus steal, so Space still jumps), click for keyboard users
 function powerBtn(id, fn) {
   const b = $(id);
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.blur(); if (started && !ending) fn(); });
-  b.addEventListener('click', e => { if (e.detail === 0 && started && !ending) fn(); });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.blur(); if (started && !ending && !bust) fn(); });
+  b.addEventListener('click', e => { if (e.detail === 0 && started && !ending && !bust) fn(); });
 }
 powerBtn('bLucky', () => callLucky());
 powerBtn('bCorn', () => cornStrike());
@@ -645,6 +659,7 @@ $('play').addEventListener('click', () => {
 
 // ---------- abilities ----------
 function tryRex() {
+  if (bust) return;
   if (player.isRex || stats.charge < REX_COST) { if (!player.isRex) toast('METER NOT FULL', 0.8); return; }
   if (player.riding) dismount();
   player.isRex = true; player.rexT = 30; player.r = 1.6; player.chicken.visible = false; player.rex.visible = true;
@@ -728,8 +743,8 @@ function rayBox(w) {
 }
 let firing = false, aimed = null;
 function updateLaser(dt) {
-  firing = started && !ending && (standoff ? standoff.laser : (mouseFire || touchFire || keys.has('KeyF')));
-  const res = standoff && standoff.laser ? { point: standoff.aim.clone(), e: null } : pick(); aimed = res.e;
+  firing = started && !ending && (bust ? bust.laser : standoff ? standoff.laser : (mouseFire || touchFire || keys.has('KeyF')));
+  const res = bust ? { point: bust.aim.clone(), e: null } : standoff && standoff.laser ? { point: standoff.aim.clone(), e: null } : pick(); aimed = res.e;
   $('cross').classList.toggle('on', !!aimed);
   sfx.laser(firing, player.isRex);
   const model = player.isRex ? player.rex : player.chicken, P = model.userData.parts;
@@ -746,6 +761,7 @@ function updateLaser(dt) {
   if (res.e) {
     const e = res.e;
     if (e.type === 'blackcat') { triggerHannah(e); return; }
+    if (e.type === 'steve') { startBust(e); return; } // lasering him from afar starts the same scene
     if (e.type === 'dog') { if (e.state !== 'stunned') { e.state = 'stunned'; e.st = 1.2; sfx.bark(); popup(line(D.dog.yelp), center(e).add(new THREE.Vector3(0, 1, 0)), 'red'); } }
     else { e.hp -= dt * (player.isRex ? 3 : 1); if (e.type === 'car' && Math.random() < 0.3) burst(res.point, 1, 0x555555, { g: -2, life: 1.5, size: 0.3, speed: 1 }); if (e.hp <= 0) kill(e, 'laser'); }
   }
@@ -757,7 +773,7 @@ let shake = 0;
 function updatePlayer(dt) {
   const rex = player.isRex, riding = player.riding;
   let ix = 0, iz = 0;
-  if (started && !standoff) {
+  if (started && !standoff && !bust) {
     if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
     ix += stick.x; iz -= stick.y;
@@ -770,11 +786,12 @@ function updatePlayer(dt) {
   const k = 1 - Math.exp(-dt * (standoff ? 1.6 : player.onGround ? 10 : 2.5)); // the standoff brakes slowly
   if (player.knockCD > 0) player.knockCD -= dt;
   if (player.knockCD <= 0.6) { player.vel.x += (mx * speed - player.vel.x) * k; player.vel.z += (mz * speed - player.vel.z) * k; }
-  if (standoff) player.heading = turnTo(player.heading, standoff.face, dt * 3);
+  if (bust) player.heading = turnTo(player.heading, bust.face, dt * 7);
+  else if (standoff) player.heading = turnTo(player.heading, standoff.face, dt * 3);
   else if (firing) player.heading = turnTo(player.heading, yaw, dt * 12);
   else if (il > 0.1) player.heading = turnTo(player.heading, Math.atan2(mx, mz), dt * 10);
   // jump / flap
-  if (standoff) jumpQueued = false;
+  if (standoff || bust) jumpQueued = false;
   if (jumpQueued) {
     jumpQueued = false;
     if (player.onGround) { player.vel.y = rex ? 10 : riding ? 8 : 7.5; player.onGround = false; player.flaps = 0; sfx.jump(); }
@@ -835,7 +852,7 @@ const countOf = t => entities.filter(e => e.kind === t && !e.remove && (e.alive 
 function respawn(dt) {
   for (const t of SPAWNABLE) {
     const q = QUANTITIES[t]; if (!q.respawnDelay) continue;
-    spawnT[t] = (spawnT[t] ?? Math.min(3, q.respawnDelay)) - dt; if (spawnT[t] > 0) continue;
+    spawnT[t] = (spawnT[t] ?? (q.firstDelay ?? Math.min(3, q.respawnDelay))) - dt; if (spawnT[t] > 0) continue;
     spawnT[t] = q.respawnDelay;
     if (t === 'blackcat' && ending) continue;
     if (countOf(t) < q.max && rollSpawn(t)) spawn(t);
@@ -1049,7 +1066,7 @@ function updateTrain(dt) {
 let standoff = null, standoffCD = 0;
 const rockets = [];
 function canStandoff() {
-  return started && !ending && !player.isRex && !player.riding && player.onGround && standoffCD <= 0 &&
+  return started && !ending && !bust && !player.isRex && !player.riding && player.onGround && standoffCD <= 0 &&
     Math.abs(player.pos.z - TRK.z) < TRK.halfWidth && Math.abs(player.pos.x) < TRK.length / 2 - 25;
 }
 function startStandoff() {
@@ -1127,12 +1144,62 @@ function updateRockets(dt) {
   }
 }
 
+// ---------- Blocky Steve: he wanders up, the chicken deals with it ----------
+// turn (lava chicken sound, input locked, face him) -> fire (laser eyes ~1.3 s) -> poof + callout -> after -> control back
+// endBust() always unlocks: it runs at the end, on the maxTime failsafe, on any error, on game over and on restart.
+const SV = ENTITIES.steve;
+let bust = null;
+function startBust(e) {
+  if (bust || !started || ending || standoff || !e || !e.alive || e.state === 'busted') return false;
+  e.state = 'busted';
+  bust = { phase: 'turn', t: 0, total: 0, e, face: player.heading, laser: false, aim: center(e), sound: null };
+  try { bust.sound = sfx.lavaChicken(SV.soundClip); } catch (err) { console.error(err); }
+  if (joke) joke = null; if (cadence) cadence = null;
+  return true;
+}
+function poofSteve(e) {
+  if (!e || e.remove) return;
+  const c = center(e);
+  burst(c, 34, [0x14a5a5, 0x3a3ab0, 0x4a2f1b, 0xc69a72, 0xffffff], { speed: 6, size: 0.22 });
+  burst(c, 14, [0x9a948c, 0xbdb6ab, 0xeeeeee], { speed: 2, g: -2, life: 1.4, size: 0.5, spread: 0.6 });
+  e.alive = false; e.remove = true; sfx.poof(); sfx.pop();
+}
+function endBust() {
+  if (!bust) return;
+  const B = bust; bust = null;
+  try { if (B.e && B.e.state === 'busted' && !B.e.remove) poofSteve(B.e); } catch (err) { console.error(err); }
+  jumpQueued = false; chatterT = Math.max(chatterT, 8);
+}
+function updateSteve(dt) {
+  try {
+    if (!bust) {
+      if (!started || ending || standoff) return;
+      for (const e of entities) if (e.kind === 'steve' && e.alive && e.state === 'ok' && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < SV.triggerRange) { startBust(e); break; }
+      if (!bust) return;
+    }
+    const B = bust, e = B.e; B.t += dt; B.total += dt;
+    if (ending || B.total > SV.maxTime) { endBust(); return; }
+    if (e && !e.remove) { B.face = Math.atan2(e.pos.x - player.pos.x, e.pos.z - player.pos.z); B.aim.copy(center(e)); B.aim.y += 0.45; }
+    yaw = turnTo(yaw, B.face, dt * 2.5); // the camera swings around behind him
+    if (B.phase === 'turn') {
+      if (B.t > SV.turnTime || (B.t > 0.2 && Math.abs(angDiff(B.face, player.heading)) < 0.12)) { B.phase = 'fire'; B.t = 0; B.laser = true; }
+    } else if (B.phase === 'fire') {
+      if (Math.random() < dt * 30) burst(B.aim, 1, [0xffd000, 0xff4a1a, 0xffffff], { speed: 4, size: 0.1, life: 0.4 });
+      if (B.t > SV.laserTime) {
+        B.laser = false; poofSteve(e); B.phase = 'after'; B.t = 0; shake = Math.max(shake, 0.4);
+        chickCD = 1.4; B.bubble = popup(D.chicken.steveBust, null, 'say chick long', 6.5, { v: player.pos, dy: player.isRex ? 6.5 : 1.9 }); // wraps on narrow screens
+      }
+    } else if (B.t > SV.afterTime) endBust();
+  } catch (err) { stats.errors++; console.error(err); endBust(); }
+}
+
 // ---------- TheHannah: laser Asriel and it's game over ----------
 // phases: enter (walks up) -> confront (says D.hannah.arrive) -> grab (GAME OVER, says D.hannah.gameOver)
 //         -> leave (walks off with the chicken and Asriel, a quip or two) -> gone
 let ending = null, round = 1;
 function triggerHannah(cat) {
   if (ending) return;
+  endBust();
   ending = { phase: 'enter', t: 0, cat, ph: 0, quipT: 1.5, quips: 0 };
   mouseFire = touchFire = false; keys.clear(); actHeld = false; sfx.laser(false, false);
   if (player.riding) dismount();
@@ -1214,7 +1281,7 @@ function resetGame() {
   chatterT = rand(9, 15); chickCD = 0; cardHTML = ''; joke = null; cadence = null; sprintT = 0; cadenceCD = rand(20, 35);
   if (ending && ending.h) scene.remove(ending.h); ending = null;
   removeTrain(false); trainWait = TQ.firstDelay;
-  if (standoff) endStandoff(); standoffCD = 0; for (const r of rockets) scene.remove(r.m); rockets.length = 0;
+  if (standoff) endStandoff(); standoffCD = 0; bust = null; for (const r of rockets) scene.remove(r.m); rockets.length = 0;
   for (const k of Object.keys(stats)) if (k !== 'errors') stats[k] = 0;
   allDone = false; objHTML = '';
   Object.assign(player, { isRex: false, rexT: 0, r: 0.45, riding: null, knockCD: 0, onGround: true, flaps: 0, heading: Math.PI / 4 });
@@ -1239,7 +1306,7 @@ function update(dt) {
     if (ending) updateEnding(dt); else updatePlayer(dt);
     for (const e of entities) if (e !== player.riding) updateEntity(e, dt);
     for (let i = entities.length - 1; i >= 0; i--) if (entities[i].remove) { scene.remove(entities[i].obj); entities.splice(i, 1); }
-    updateCamera(dt); updateLaser(dt); if (!ending) updateAct(dt); respawn(dt); updateLucky(dt); updateCorn(dt); updateTrain(dt);
+    updateCamera(dt); updateLaser(dt); if (!ending && !bust) updateAct(dt); respawn(dt); updateLucky(dt); updateCorn(dt); updateTrain(dt); updateSteve(dt);
     updateLoot(dt); updatePoop(dt); updateChatter(dt); simT += dt;
     $('bLucky').classList.toggle('busy', !!lucky); $('bCorn').classList.toggle('busy', cornBusy());
     updateParticles(dt); updateProps(dt); updatePops(dt);
@@ -1289,6 +1356,9 @@ window.__chicken = {
   spawnTrain: d => spawnTrain(d), get trainState() { return train ? { state: train.state, x: train.x, dir: train.dir, t: train.t } : null; },
   get chatter() { return { joke: joke && joke.punch, cadence: cadence && cadence.i, chatterT, cadenceCD }; }, setChatter(t, c) { chatterT = t; if (c != null) cadenceCD = c; },
   get standoff() { return standoff ? { phase: standoff.phase, t: standoff.t, laser: standoff.laser } : null; }, get rockets() { return rockets.length; },
+  get bust() { return bust ? { phase: bust.phase, t: bust.t, total: bust.total, laser: bust.laser, sound: bust.sound } : null; },
+  get inputLocked() { return !!bust; }, get lavaLoaded() { return sfx.lavaLoaded; },
+  spawnSteve(dist = 20) { const a = rand(0, Math.PI * 2); return spawn('steve', new THREE.Vector3(clamp(player.pos.x + Math.sin(a) * dist, -100, 100), 0, clamp(player.pos.z + Math.cos(a) * dist, -100, 100))); },
   standOnTrack(x = 0) { player.pos.set(x, 0, TRK.z); player.vel.set(0, 0, 0); player.onGround = true; },
   spawnBlackCat() { if (countOf('blackcat') >= QUANTITIES.blackcat.max) return true; const e = spawn('blackcat', new THREE.Vector3(player.pos.x + Math.sin(yaw) * 6, 0, player.pos.z + Math.cos(yaw) * 6)); return !!e; },
   clearHumans() { for (const e of entities) if (e.type === 'human') { e.alive = false; e.remove = true; } },

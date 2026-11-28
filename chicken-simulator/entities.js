@@ -3,7 +3,7 @@
 //   QUANTITIES = how many of each: max on screen, starting count, spawn chance, respawn delay.
 // game.js reads both tables; nothing about counts or rarity is hard-coded there.
 // Every spoken line (chicken, humans, Lucky, TheHannah...) lives in dialogue.js, not here.
-import { makeChicken, makeDog, makeCat, makeHuman, makeCar, makeTrashCan, makeHannah, makeSaucer, makeCorn, makeTrack, makeTrainCar, makeLoot, makePoop } from './models.js';
+import { makeChicken, makeDog, makeCat, makeHuman, makeCar, makeTrashCan, makeHannah, makeSaucer, makeCorn, makeTrack, makeTrainCar, makeLoot, makePoop, makeSteve } from './models.js';
 
 const choose = a => a[Math.floor(Math.random() * a.length)];
 
@@ -81,6 +81,18 @@ export const ENTITIES = {
     behavior: 'You drop it now and then while walking (P on desktop drops one on purpose). A human who steps in it slips, says "Ew!", and the chicken cusses them out.',
     make: makePoop, r: 0.65, pts: 25,
   },
+  steve: {
+    name: 'Blocky Steve', type: 'steve',
+    look: 'Cube-headed block man: brown hair, teal shirt, blue pants, a simple pixel face',
+    behavior: 'Shows up far away and wanders toward the chicken. Gets too close: the lava chicken sound plays, the chicken stops, turns, and lasers him into a poof, then says D.chicken.steveBust.',
+    make: makeSteve, r: 0.4, hp: Infinity, pts: 0, speed: 2.2,
+    triggerRange: 4.5,   // how close he gets before the chicken deals with him
+    turnTime: 0.7,       // most seconds spent turning to face him
+    laserTime: 1.3,      // seconds of laser eyes before he poofs
+    afterTime: 0.4,      // a beat after the poof before control comes back
+    maxTime: 6,          // failsafe: the scene always ends (and input unlocks) by this many seconds
+    soundClip: 6,        // seconds of sounds/lava_chicken.* to play before it fades out
+  },
   car: {
     name: 'Car', type: 'vehicle',
     look: 'Boxy cartoon car in one of six colors',
@@ -140,6 +152,7 @@ export const QUANTITIES = {
                 huddleRespawnDelay: 30,  // seconds before a wiped-out huddle comes back
                 refill: 4, refillDelay: 3 }, // when Lucky finds nobody: this many come back after this long
   pitchfork:  { max: 5,  start: 3,  spawnChance: 1,    respawnDelay: 12, spawnRange: [28, 50] }, // angry farmers
+  steve:      { max: 1,  start: 0,  spawnChance: 1,    respawnDelay: 45, firstDelay: 15, spawnRange: [38, 55] }, // one at a time; first ~15 s in, then a roll every 45 s
   car:        { max: 6,  start: 6,  spawnChance: 1,    respawnDelay: 2.5 },
   loot:       { max: 30, start: 0,  spawnChance: 1,    respawnDelay: null, life: 45, bonusChance: 0.25 }, // spawnChance = drop chance per defeated human; bonusChance = a 2nd item
   poop:       { max: 14, start: 0,  spawnChance: 1,    respawnDelay: null, every: [6, 11], life: 90, stepCooldown: 3 }, // auto-drop every 6-11 s of walking
@@ -151,4 +164,4 @@ export const QUANTITIES = {
 };
 
 // The types that live in the world and use the generic spawn / respawn loop.
-export const SPAWNABLE = ['trash', 'chicken', 'cat', 'blackcat', 'dog', 'human', 'pitchfork', 'car'];
+export const SPAWNABLE = ['trash', 'chicken', 'cat', 'blackcat', 'dog', 'human', 'pitchfork', 'steve', 'car'];
