@@ -80,6 +80,8 @@ export const DIALOGUE = {
     steveBust: "That's enough of that crap. Speaking of which, how many megatons of TNT is required to cause Yellowstone to erupt?",
     // the T-Rex version: he lasers Steve cooked, then eats him
     steveEat: "Tasty Steve, Really Tasty",
+    // swatted by Asriel the black cat
+    swatted: ['HEY!', 'Okay, that cat is asking for it.', 'Did that cat just slap me?', 'I am going to laser that cat.'],
   },
 
   // ---- Regular townsfolk ----
@@ -108,7 +110,12 @@ export const DIALOGUE = {
   rivalChicken: { idle: ['Bawk?', 'Bawk bawk.', 'Who are YOU?'] },
   cat: { flee: ['Hiss!', 'MREOW!'], launched: 'MEOW!!' },
   dog: { trained: 'DOG OF WAR!', attack: "SIC 'EM!", yelp: 'YELP!' },
-  blackcat: { idle: ['mrrp.', '...', 'purrrr.'], lasered: 'Mrrrow?!' },
+  blackcat: { idle: ['mrrp.', '...', 'purrrr.'], lasered: 'Mrrrow?!',
+    // he stalks the chicken and tries to get himself lasered
+    taunt: ['Nice feathers. Did they come with the bucket?', 'Go on. Zap me. I dare you.', 'You look like a nugget with ambition.',
+      'Mrrp. Coward.', 'Bet you can\'t hit me.', 'Those laser eyes for decoration?', 'I knock things off tables. You\'re next.', 'Lay an egg about it.'],
+    swat: ['HISS!', 'SWAT!', 'THWAP!'],
+  },
 
   // ---- Lucky, the little green alien ----
   lucky: {

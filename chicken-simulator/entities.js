@@ -36,8 +36,10 @@ export const ENTITIES = {
   blackcat: {
     name: 'Asriel (black cat)', type: 'npc',
     look: 'Black cat with glowing yellow eyes and a purple collar',
-    behavior: 'Rare. Strolls calmly and cannot be hurt. Lasering him summons TheHannah: game over.',
+    behavior: 'Shows up every 2 minutes. Stalks the chicken, taunts it, and swats it away with a hiss, so you WANT to laser him. Cannot be hurt. Lasering him summons TheHannah: game over.',
     make: () => makeCat(0x141414, { eyes: 0xffd84a, collar: 0x8e44ad }), r: 0.4, hp: Infinity, pts: 0, speed: 1.6,
+    stalkRange: 35, stalkSpeed: 4.2,   // follows the chicken from this far; a sprinting chicken (8) can still lose him
+    swatRange: 1.3, swatCooldown: 3.5, swatPush: 9, tauntEvery: [3.5, 6.5],
   },
   dog: {
     name: 'Dog', type: 'npc',
@@ -118,7 +120,7 @@ export const ENTITIES = {
     make: makeSaucer, speed: 30, hover: 8.5, beamTime: 2.6, range: 90, pts: 200,
   },
   hannah: {
-    name: 'TheHannah', type: 'boss',
+    name: 'ᛑᛗᛛ•𝓣𝓱𝓮 𝓗𝓪𝓷𝓷𝓪𝓱•|-/', type: 'boss', // shown on her name tag exactly like this (the owner's spelling)
     look: 'Cartoon girl with long dark hair and a dark purple-black outfit, same blocky style as the town',
     behavior: 'Appears only when Asriel is lasered. Walks up, tells you off, GAME OVER, grabs the chicken and leaves with Asriel. Her lines are in dialogue.js (hannah).',
     make: makeHannah, speed: 4.2, leaveSpeed: 2.6, scale: 1.12, confrontTime: 2.8, grabTime: 4.2, leaveTime: 10,
@@ -143,7 +145,7 @@ export const QUANTITIES = {
   trash:      { max: 18, start: 18, spawnChance: 1,    respawnDelay: 2.5, nearSpawn: 2 },
   chicken:    { max: 4,  start: 3,  spawnChance: 1,    respawnDelay: 6, nearSpawn: 1 },   // was 10 (3 random + 1 by your spawn)
   cat:        { max: 3,  start: 3,  spawnChance: 1,    respawnDelay: 6 },                 // was 6
-  blackcat:   { max: 1,  start: 0,  spawnChance: 0.08, respawnDelay: 60, spawnRange: [12, 30] }, // RARE: 8% per round, then 8% each minute
+  blackcat:   { max: 1,  start: 0,  spawnChance: 1,    respawnDelay: 120, firstDelay: 120, spawnRange: [12, 30] }, // one every 2 minutes (never two at once)
   dog:        { max: 2,  start: 1,  spawnChance: 1,    respawnDelay: 8, nearSpawn: 1 },   // was 5 (1 random + 1 by your spawn)
   human:      { max: 26, start: 19, spawnChance: 1,    respawnDelay: 2,                    // was 16; 19 random + 3 strollers + 4 huddlers = 26
                 strollers: 3,            // walk near your spawn point at round start

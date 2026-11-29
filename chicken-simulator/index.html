@@ -5,6 +5,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%90%94%3C/text%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Chicken Simulator</title>
+<!-- only the glyphs in her name tag (runic + math script letters), so it renders on devices without those fonts -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&family=Noto+Sans+Runic&display=swap&text=%E1%9B%91%E1%9B%97%E1%9B%9B%E2%80%A2%F0%9D%93%A3%F0%9D%93%B1%F0%9D%93%AE%20%F0%9D%93%97%F0%9D%93%AA%F0%9D%93%B7%F0%9D%93%B7%F0%9D%93%AA%F0%9D%93%B1%E2%80%A2%7C-%2F">
 <meta name="description" content="A laser-eyed chicken, one town, no rules. A Lotion Studios LLC chaos sim.">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -37,7 +40,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none
 .pop.chick{background:#ffe14a;border:2px solid #111;font-size:15px}
 .pop.long{white-space:normal;width:max-content;max-width:min(320px,86vw);text-align:center}
 .pop.hannah{background:#2b1a38;color:#fff;border:2px solid #c58be0;font-size:15px;white-space:normal;max-width:260px;text-align:center}
-.pop.tag{font:900 13px Impact,system-ui;letter-spacing:.08em;color:#e8c8ff;-webkit-text-stroke:.6px #1c1024;background:rgba(28,16,36,.65);padding:1px 8px;border-radius:6px}
+.pop.tag{font:900 13px Impact,'Noto Sans Runic','Noto Sans Math','Segoe UI Historic','Cambria Math',system-ui,sans-serif;letter-spacing:.08em;color:#e8c8ff;-webkit-text-stroke:.6px #1c1024;background:rgba(28,16,36,.65);padding:1px 8px;border-radius:6px}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s}
 #touch{display:none}
 body.touch #touch{display:block}
@@ -82,7 +85,7 @@ body.ending #powers,body.ending #touch,body.ending #cross,body.ending #score,bod
 #gameover.show{display:flex}
 .bubble{position:relative;max-width:560px;background:#fff;color:#111;border:4px solid #1c1024;border-radius:22px;padding:14px 18px 16px;box-shadow:0 6px 0 rgba(0,0,0,.45);font:700 clamp(14px,2.4vw,18px)/1.4 system-ui}
 .bubble::after{content:"";position:absolute;left:50%;bottom:-22px;margin-left:-14px;border:14px solid transparent;border-top:12px solid #1c1024}
-.bubble .who{display:block;font:900 15px Impact,system-ui;letter-spacing:.06em;color:#8e44ad;margin-bottom:4px}
+.bubble .who{display:block;font:900 15px Impact,'Noto Sans Runic','Noto Sans Math','Segoe UI Historic','Cambria Math',system-ui,sans-serif;letter-spacing:.06em;color:#8e44ad;margin-bottom:4px}
 #goBottom{margin-top:auto;padding-bottom:max(4vh,16px);display:flex;flex-direction:column;align-items:center}
 #again{margin-top:0;font:900 24px Impact,system-ui;letter-spacing:.05em;padding:12px 40px;border-radius:999px;border:3px solid #000;background:#ff3b30;color:#fff;cursor:pointer;box-shadow:0 5px 0 #7a0e0a}
 #again[hidden],#goTitle[hidden],#goCard[hidden]{display:none}
@@ -119,7 +122,7 @@ body.ending #powers,body.ending #touch,body.ending #cross,body.ending #score,bod
 </div>
 <div id="gameover" role="dialog" aria-live="assertive" aria-label="Game over">
   <h2 id="goTitle" hidden>GAME OVER</h2>
-  <div class="bubble"><span class="who">THEHANNAH</span><span id="hannahSays"></span></div>
+  <div class="bubble"><span class="who">ᛑᛗᛛ•𝓣𝓱𝓮 𝓗𝓪𝓷𝓷𝓪𝓱•|-/</span><span id="hannahSays"></span></div>
   <div id="goBottom"><button id="again" type="button" hidden>PLAY AGAIN</button><div id="goCard" hidden></div></div>
 </div>
 <div id="start">

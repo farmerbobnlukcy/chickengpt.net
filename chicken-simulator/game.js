@@ -154,13 +154,26 @@ function popup(text, pos, cls = '', life, follow) {
   return rec;
 }
 const projV = new THREE.Vector3();
+// speech bubbles never pile up flush like a titlebar: each one that overlaps an older bubble slides up above it, with a gap
+const POP_GAP = 8;
 function updatePops(dt) {
-  for (let i = pops.length - 1; i >= 0; i--) {
+  const placed = [];
+  for (let i = 0; i < pops.length; i++) {
     const p = pops[i]; p.t += dt; if (p.follow) p.pos.copy(p.follow.v).y += p.follow.dy; else p.pos.y += dt * 1.4;
-    if (p.t > p.life) { p.el.remove(); pops.splice(i, 1); continue; }
+    if (p.t > p.life) { p.el.remove(); pops.splice(i, 1); i--; continue; }
     projV.copy(p.pos).project(camera);
     if (projV.z > 1) { p.el.style.opacity = 0; continue; }
-    const x = (projV.x + 1) / 2 * innerWidth, y = (1 - projV.y) / 2 * innerHeight;
+    const x = (projV.x + 1) / 2 * innerWidth; let y = (1 - projV.y) / 2 * innerHeight;
+    if (/\b(say|tag)\b/.test(p.el.className)) {
+      if (!p.w) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }
+      let want = y;
+      for (let moved = true, n = 0; moved && n < 12; n++) { // push up past every bubble it overlaps
+        moved = false;
+        for (const r of placed) if (Math.abs(x - r.x) < (p.w + r.w) / 2 + POP_GAP && Math.abs(want - r.y) < (p.h + r.h) / 2 + POP_GAP) { want = r.y - (p.h + r.h) / 2 - POP_GAP; moved = true; }
+      }
+      p.oy = p.oy == null ? want - y : p.oy + (want - y - p.oy) * Math.min(1, dt * 14); // ease, so bubbles glide instead of jumping
+      y += p.oy; placed.push({ x, y: want, w: p.w, h: p.h });
+    }
     p.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
     p.el.style.opacity = String(Math.min(1, (p.life - p.t) * 3));
   }
@@ -171,6 +184,7 @@ function flash() { const f = $('flash'); f.style.transition = 'none'; f.style.op
 
 // ---------- score / objectives ----------
 const REX_COST = 1200;
+const REX_EAT_TIME = 0.45; let rexBite = 0; // seconds a person takes to go down the T-Rex's throat
 const stats = { score: 0, charge: 0, trash: 0, chicken: 0, cat: 0, human: 0, car: 0, ride: 0, rex: 0, dogsTrained: 0, errors: 0,
   roasted: 0, loot: 0, lootPts: 0, abducted: 0, popcorn: 0, derails: 0, poopSteps: 0, pokes: 0 };
 const OBJ = [
@@ -306,6 +320,10 @@ function updateChatter(dt) {
 function kill(e, how) {
   if (!e.alive || e.type === 'dog' || e.type === 'blackcat' || e.type === 'steve') return;
   e.alive = false; const c = center(e), up = c.clone().add(new THREE.Vector3(0, 1, 0));
+  if (how === 'stomp' && e.type === 'human' && player.isRex) { // the T-Rex eats people: lift into the jaw, chomp (updateEntity 'eaten')
+    e.state = 'eaten'; e.st = REX_EAT_TIME; e.from = e.pos.clone(); rexBite = REX_EAT_TIME; sfx.scream();
+    addScore(CFG[e.kind].pts, up, 'EATEN!', 'big'); bump('human'); humanDown(e); return;
+  }
   if (how === 'stomp' && e.type !== 'car') {
     e.state = 'pancake'; e.st = 0.9; e.obj.scale.y = 0.08; sfx.stomp();
     addScore(CFG[e.kind].pts, up, 'SQUASHED!', 'big'); bump(e.type); if (e.type === 'human') humanDown(e); return;
@@ -437,6 +455,14 @@ function updateEntity(e, dt) {
   let s = 0;
   // dying / special states
   if (e.state === 'pancake') { e.st -= dt; if (e.st <= 0) { burst(center(e), 20, e.type === 'chicken' ? 0xffffff : 0x9a948c, { speed: 3 }); if (e.type === 'human') dustPile(e.pos); e.remove = true; } return; }
+  if (e.state === 'eaten') { // rising into the T-Rex's mouth, shrinking, then chomp
+    e.st -= dt; const k = 1 - Math.max(0, e.st) / REX_EAT_TIME;
+    const mouth = player.rex.userData.parts.head.localToWorld(new THREE.Vector3(0, -0.4, 1.4)); mouth.y -= e.h * 0.5;
+    e.pos.lerpVectors(e.from, mouth, Math.min(1, k * 1.3)); e.obj.scale.setScalar(Math.max(0.15, 1 - k * 0.8));
+    const P = e.obj.userData.parts; if (P && P.armL) { P.armL.rotation.x = P.armR.rotation.x = -2.8; if (P.legL) { P.legL.rotation.x = Math.sin(k * 40) * 0.7; P.legR.rotation.x = -P.legL.rotation.x; } }
+    if (e.st <= 0) { burst(center(e), 14, [0x9a2a1a, 0xc69a72, 0x5a3a1c], { speed: 3, size: 0.14 }); sfx.chomp(); shake = Math.max(shake, 0.2); e.remove = true; }
+    return;
+  }
   if (e.state === 'dusting') {
     e.st -= dt; e.obj.scale.y = Math.max(0.05, e.st / 0.8); burst(center(e), 2, [0x9a948c, 0xbdb6ab], { speed: 1.5, g: -1, life: 1.5, spread: 0.4 });
     if (e.st <= 0) { dustPile(e.pos); e.remove = true; } return;
@@ -469,7 +495,7 @@ function updateEntity(e, dt) {
       const scared = pd < scary + 2; if (scared && !e.hissed) { e.hissed = true; if (Math.random() < 0.5) sayAt(e, line(D.cat.flee), 1.2); } else if (!scared) e.hissed = false;
       s = scared ? flee(e, player.pos.x, player.pos.z, 6, dt) : wander(e, dt, c.speed); break;
     }
-    case 'blackcat': s = wander(e, dt, c.speed); if (Math.random() < dt * 0.05 && pd < 20) sayAt(e, line(D.blackcat.idle), 1.2); break;
+    case 'blackcat': s = updateBlackCat(e, dt, pd, pdx, pdz, c); break;
     case 'human': {
       if (e.kind === 'pitchfork') { s = updatePitchfork(e, dt, pd, c); break; }
       if (e.huddle && e.state !== 'panic') {
@@ -535,6 +561,25 @@ function updateEntity(e, dt) {
   }
   e.obj.rotation.y = e.heading; animLegs(e, s, dt);
   if (e.kind === 'pitchfork') { const A = e.obj.userData.parts.armR; A.rotation.x = e.forkUp ? -1.45 + Math.sin(e.phase * 2) * 0.12 : -0.45; }
+}
+// Asriel the black cat: stalks the chicken, taunts it and swats it with a hiss, daring you to laser him (which is game over)
+function updateBlackCat(e, dt, pd, pdx, pdz, c) {
+  e.sayCD = (e.sayCD ?? rand(1, 3)) - dt; e.swatCD = (e.swatCD ?? 0) - dt;
+  const busy = ending || bust || standoff || !started || window.__chickenPeace;
+  if (busy || pd > c.stalkRange) { if (Math.random() < dt * 0.05 && pd < 20) sayAt(e, line(D.blackcat.idle), 1.2); return wander(e, dt, c.speed); }
+  if (e.sayCD <= 0 && pd < 16) { e.sayCD = rand(...c.tauntEvery); sayAt(e, line(D.blackcat.taunt), 1.2, 2.4); if (Math.random() < 0.5) sfx.meow(); }
+  const keep = player.isRex ? 4 : 0.9; // keeps out of the T-Rex's reach, gets right up in the chicken's face
+  let sp = 0;
+  if (pd > keep) sp = steer(e, player.pos.x, player.pos.z, pd > 8 ? c.stalkSpeed * 1.4 : c.stalkSpeed, dt);
+  else e.heading = turnTo(e.heading, Math.atan2(-pdx, -pdz), dt * 6);
+  if (!player.isRex && !player.riding && pd < c.swatRange && e.swatCD <= 0 && player.pos.y < 1.2 && player.knockCD <= 0) {
+    e.swatCD = c.swatCooldown; const d = pd || 1;
+    player.knockCD = 0.9; player.vel.set(-pdx / d * c.swatPush, 5, -pdz / d * c.swatPush); player.onGround = false; // a cartoon bat across the street
+    sfx.meow(); sfx.flap(); shake = Math.max(shake, 0.25); burst(player.pos.clone().add(new THREE.Vector3(0, 0.8, 0)), 8, 0xffffff, { g: 2, speed: 3, life: 1.2, size: 0.1 });
+    popup(line(D.blackcat.swat), player.pos.clone().add(new THREE.Vector3(0, 2, 0)), 'red');
+    if (Math.random() < 0.5) chickenSay(line(D.chicken.swatted), true);
+  }
+  return sp;
 }
 // pitchfork farmers: spot the chicken, charge, poke (a cartoon bounce, no damage)
 function updatePitchfork(e, dt, pd, c) {
@@ -748,7 +793,7 @@ function updateLaser(dt) {
   $('cross').classList.toggle('on', !!aimed);
   sfx.laser(firing, player.isRex);
   const model = player.isRex ? player.rex : player.chicken, P = model.userData.parts;
-  if (P.jaw) P.jaw.rotation.x = firing ? 0.45 : 0;
+  if (P.jaw) P.jaw.rotation.x = firing || rexBite > 0.08 ? (firing ? 0.45 : 0.6) : 0; if (rexBite > 0) rexBite -= dt;
   if (!firing) { beams.forEach(b => b.o.visible = b.c.visible = false); glow.visible = false; return; }
   const w = player.isRex ? 0.22 : 0.07;
   [P.eyeL, P.eyeR].forEach((eye, i) => {
@@ -1285,7 +1330,7 @@ function triggerHannah(cat) {
   // she walks in from in front of the camera, so you watch her come
   const start = new THREE.Vector3(player.pos.x + Math.sin(yaw) * 12, 0, player.pos.z + Math.cos(yaw) * 12); collide(start, 0.4, 0);
   h.position.copy(start); h.rotation.y = Math.atan2(player.pos.x - start.x, player.pos.z - start.z); scene.add(h); ending.h = h;
-  ending.tag = popup('TheHannah', null, 'tag', 9999, { v: h.position, dy: 2.75 }); ending.tag.keep = true;
+  ending.tag = popup(C.name, null, 'tag', 9999, { v: h.position, dy: 2.75 }); ending.tag.keep = true;
   popup(line(D.blackcat.lasered), center(cat).add(new THREE.Vector3(0, 0.8, 0)), 'say', 2); sfx.meow();
   popup(line(D.hannah.spotted), null, 'say hannah', 2.2, { v: h.position, dy: 3.2 });
   toast('UH OH...', 1.8);
