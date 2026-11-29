@@ -44,6 +44,8 @@
   .btns button:hover, .btns button:focus-visible { background: var(--amber); color: #120a00; outline: none; text-shadow: none; }
   .fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .9s; }
   .fade.on { opacity: 1; }
+  /* phones: zoom in on the chicken and the box; the door can hang off the left edge */
+  @media (max-width: 600px) and (min-height: 561px) { .scene { width: 185vw; transform: translateX(-60%); bottom: 24%; } }
   @media (max-height: 560px) { .scene { bottom: 30%; width: min(520px, 80vw); } }
   @media (prefers-reduced-motion: reduce) { .puff, .ember, .eye, .bob, .lamp { animation: none } .puff { opacity: .3 } }
 </style>
