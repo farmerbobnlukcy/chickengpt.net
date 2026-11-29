@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>The Back Door | Cyber Chicken</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%90%94%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Psst. Back here.">
+<style>
+  :root { --amber: #ffb000; --dim: #a87400; --red: #ff2a2a; --bg: #07080b; --brick: #2a1712; --mortar: #120a08; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--amber); font-family: "Courier New", Courier, monospace; overflow: hidden; }
+  /* the alley: brick wall, wet ground, one bad light */
+  .alley { position: fixed; inset: 0;
+    background:
+      radial-gradient(60% 45% at 50% 18%, rgba(255,200,120,.16), transparent 70%),
+      repeating-linear-gradient(0deg, var(--mortar) 0 3px, transparent 3px 34px),
+      repeating-linear-gradient(90deg, var(--mortar) 0 3px, transparent 3px 68px),
+      linear-gradient(var(--brick), #1a0f0c 78%, #0d0b0d 78%, #050506); }
+  .alley::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22%;
+    background: linear-gradient(180deg, rgba(255,176,0,.06), transparent 40%), repeating-linear-gradient(90deg, rgba(255,255,255,.02) 0 2px, transparent 2px 9px); }
+  .lamp { position: absolute; left: 50%; top: 0; width: 160px; height: 10px; margin-left: -80px; background: #333; border-radius: 0 0 6px 6px; box-shadow: 0 6px 40px 10px rgba(255,190,110,.35); animation: buzz 6s infinite; }
+  @keyframes buzz { 0%, 92%, 100% { opacity: 1 } 93% { opacity: .2 } 94% { opacity: 1 } 96% { opacity: .35 } }
+  .scene { position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%); width: min(760px, 96vw); }
+  .scene svg { display: block; width: 100%; height: auto; overflow: visible; }
+  /* smoke from the cigarette: soft puffs that drift up and fade */
+  .puff { fill: #c9c4bd; opacity: 0; animation: puff 3.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  .puff:nth-of-type(2) { animation-delay: 1.2s } .puff:nth-of-type(3) { animation-delay: 2.4s }
+  @keyframes puff { 0% { opacity: 0; transform: translate(0,0) scale(.4) } 15% { opacity: .55 } 100% { opacity: 0; transform: translate(26px,-90px) scale(2.2) } }
+  .ember { animation: ember 2.2s ease-in-out infinite; }
+  @keyframes ember { 0%, 100% { fill: #ff5a1f } 50% { fill: #ffd24a } }
+  .eye { animation: eye 1.8s ease-in-out infinite; }
+  @keyframes eye { 0%, 100% { fill: var(--red); filter: drop-shadow(0 0 3px var(--red)) } 50% { fill: #ff8080; filter: drop-shadow(0 0 9px var(--red)) } }
+  .bob { animation: bob 3.2s ease-in-out infinite; transform-origin: 470px 330px; }
+  @keyframes bob { 0%, 100% { transform: rotate(0) } 50% { transform: rotate(-1.6deg) } }
+  /* the dialogue: an old terminal box, like the rest of ChickenGPT */
+  .talk { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(720px, calc(100vw - 24px));
+    background: rgba(8,6,2,.92); border: 2px solid var(--dim); border-radius: 4px; padding: 14px 16px 16px; box-shadow: 0 0 24px rgba(255,176,0,.12); }
+  .who { color: var(--red); font-weight: bold; letter-spacing: .12em; font-size: 13px; margin-bottom: 6px; text-shadow: 0 0 6px rgba(255,42,42,.6); }
+  #line { min-height: 2.6em; font-size: clamp(16px, 2.6vw, 20px); line-height: 1.35; text-shadow: 0 0 8px rgba(255,176,0,.45); }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; min-height: 44px; }
+  .btns button { font: inherit; font-size: 16px; color: var(--amber); background: transparent; border: 1px solid var(--dim); border-radius: 3px; padding: 9px 16px; min-height: 44px; cursor: pointer; text-shadow: 0 0 6px rgba(255,176,0,.5); }
+  .btns button:hover, .btns button:focus-visible { background: var(--amber); color: #120a00; outline: none; text-shadow: none; }
+  .fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .9s; }
+  .fade.on { opacity: 1; }
+  @media (max-height: 560px) { .scene { bottom: 30%; width: min(520px, 80vw); } }
+  @media (prefers-reduced-motion: reduce) { .puff, .ember, .eye, .bob, .lamp { animation: none } .puff { opacity: .3 } }
+</style>
+</head>
+<body>
+<div class="alley" aria-hidden="true"><div class="lamp"></div></div>
+
+<div class="scene" aria-hidden="true">
+<svg viewBox="0 0 760 420" xmlns="http://www.w3.org/2000/svg">
+  <!-- the back door: riveted steel, a slot, a stencil -->
+  <g>
+    <rect x="40" y="40" width="190" height="370" rx="4" fill="#3b3f45" stroke="#1d2024" stroke-width="6"/>
+    <rect x="58" y="60" width="154" height="150" fill="#33373c" stroke="#24272b" stroke-width="3"/>
+    <rect x="58" y="226" width="154" height="166" fill="#33373c" stroke="#24272b" stroke-width="3"/>
+    <rect x="105" y="92" width="60" height="12" rx="2" fill="#0b0c0e"/>
+    <g fill="#5d636b"><circle cx="52" cy="52" r="4"/><circle cx="218" cy="52" r="4"/><circle cx="52" cy="398" r="4"/><circle cx="218" cy="398" r="4"/><circle cx="52" cy="225" r="4"/><circle cx="218" cy="225" r="4"/></g>
+    <rect x="196" y="236" width="12" height="44" rx="4" fill="#8a9099"/>
+    <text x="135" y="168" fill="#a87400" font-family="Courier New, monospace" font-weight="bold" font-size="17" text-anchor="middle" opacity=".8">NO ENTRY</text>
+    <text x="135" y="188" fill="#a87400" font-family="Courier New, monospace" font-size="11" text-anchor="middle" opacity=".6">(UNLESS YOU KNOW)</text>
+  </g>
+  <!-- the metal box: a utility cabinet with bolts and a sketchy sticker -->
+  <g>
+    <rect x="270" y="250" width="150" height="160" rx="3" fill="#59606a" stroke="#2c3036" stroke-width="5"/>
+    <rect x="282" y="262" width="126" height="136" fill="#4d535c" stroke="#3a3f46" stroke-width="2"/>
+    <g fill="#8a9099"><circle cx="280" cy="260" r="3"/><circle cx="410" cy="260" r="3"/><circle cx="280" cy="400" r="3"/><circle cx="410" cy="400" r="3"/></g>
+    <polygon points="345,290 366,326 324,326" fill="#ffcc00" stroke="#111" stroke-width="2"/>
+    <text x="345" y="321" fill="#111" font-family="Arial, sans-serif" font-weight="bold" font-size="20" text-anchor="middle">!</text>
+    <rect x="304" y="344" width="82" height="18" fill="#e8e1d2" transform="rotate(-4 345 353)"/>
+    <text x="345" y="357" fill="#222" font-family="Courier New, monospace" font-size="10" font-weight="bold" text-anchor="middle" transform="rotate(-4 345 353)">CHEATS INSIDE</text>
+    <!-- a pack of smokes on top: an original brand, "COOP 100s" -->
+    <g transform="translate(296 222) rotate(-8)">
+      <rect width="40" height="30" rx="2" fill="#c8102e" stroke="#5a0715" stroke-width="2"/>
+      <rect y="0" width="40" height="9" fill="#f3efe6"/>
+      <text x="20" y="22" fill="#fff" font-family="Arial, sans-serif" font-weight="bold" font-size="8" text-anchor="middle">COOP</text>
+      <text x="20" y="29" fill="#fff" font-family="Arial, sans-serif" font-size="6" text-anchor="middle">100s</text>
+      <rect x="8" y="-8" width="5" height="10" fill="#f3efe6"/><rect x="8" y="-8" width="5" height="3" fill="#d9a066"/>
+      <rect x="16" y="-5" width="5" height="7" fill="#f3efe6"/><rect x="16" y="-5" width="5" height="3" fill="#d9a066"/>
+    </g>
+  </g>
+  <!-- the Cyber Chicken: half bird, half hardware, leaning by the box -->
+  <g class="bob">
+    <!-- robotic leg and a real one -->
+    <g stroke="#9aa1aa" stroke-width="7" stroke-linecap="round" fill="none"><path d="M500 350 L492 382 L500 404"/></g>
+    <circle cx="492" cy="382" r="6" fill="#c3c9d1" stroke="#5d636b" stroke-width="2"/>
+    <path d="M486 406 L516 406 M500 404 L492 412 M500 404 L512 412" stroke="#9aa1aa" stroke-width="5" stroke-linecap="round"/>
+    <path d="M462 352 L458 404 M444 406 L472 406 M458 404 L450 412" stroke="#e09a2b" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <!-- body -->
+    <ellipse cx="478" cy="304" rx="62" ry="56" fill="#e9e6df"/>
+    <path d="M422 290 Q404 250 430 236 Q428 268 446 280 Z" fill="#d8d3ca"/>
+    <!-- wing with a riveted metal patch -->
+    <path d="M452 288 Q476 266 512 286 Q506 330 462 334 Q446 314 452 288 Z" fill="#d6d1c7"/>
+    <rect x="470" y="294" width="26" height="20" rx="3" fill="#8f969f" stroke="#5d636b" stroke-width="2"/>
+    <circle cx="474" cy="298" r="1.8" fill="#c3c9d1"/><circle cx="492" cy="298" r="1.8" fill="#c3c9d1"/><circle cx="474" cy="310" r="1.8" fill="#c3c9d1"/><circle cx="492" cy="310" r="1.8" fill="#c3c9d1"/>
+    <!-- neck and head -->
+    <path d="M500 270 Q512 232 532 214 L556 230 Q536 252 528 284 Z" fill="#e9e6df"/>
+    <ellipse cx="548" cy="206" rx="30" ry="28" fill="#ece9e2"/>
+    <!-- comb, a little ragged -->
+    <path d="M524 186 Q526 168 536 180 Q540 160 550 178 Q556 162 562 182 Q572 176 568 192 Z" fill="#c8102e"/>
+    <!-- wattle -->
+    <path d="M556 226 Q560 248 548 246 Q544 234 552 226 Z" fill="#c8102e"/>
+    <!-- the chrome half-face plate and the red eye -->
+    <path d="M548 180 Q580 184 578 210 Q576 230 552 232 Z" fill="#aeb5be" stroke="#5d636b" stroke-width="2"/>
+    <line x1="552" y1="196" x2="576" y2="198" stroke="#6b727b" stroke-width="1.5"/>
+    <line x1="552" y1="218" x2="574" y2="220" stroke="#6b727b" stroke-width="1.5"/>
+    <circle class="eye" cx="564" cy="206" r="6"/>
+    <!-- the other eye: half-lidded, sketchy -->
+    <circle cx="534" cy="202" r="5" fill="#111"/>
+    <path d="M527 199 Q534 194 541 199" stroke="#d8d3ca" stroke-width="4" fill="none"/>
+    <!-- antenna -->
+    <line x1="566" y1="184" x2="578" y2="160" stroke="#8a9099" stroke-width="2.5"/>
+    <circle cx="579" cy="158" r="3.5" fill="#39ff14"/>
+    <!-- beak with a cigarette -->
+    <path d="M574 210 L598 216 L574 222 Z" fill="#e09a2b"/>
+    <rect x="592" y="214" width="34" height="5" rx="1.5" fill="#f3efe6" transform="rotate(-10 592 216)"/>
+    <circle class="ember" cx="626" cy="211" r="3.2"/>
+    <!-- smoke -->
+    <circle class="puff" cx="630" cy="200" r="7"/>
+    <circle class="puff" cx="630" cy="200" r="7"/>
+    <circle class="puff" cx="630" cy="200" r="7"/>
+  </g>
+</svg>
+</div>
+
+<div class="talk" role="dialog" aria-live="polite" aria-label="Cyber Chicken">
+  <div class="who">CYBER CHICKEN</div>
+  <div id="line"></div>
+  <div class="btns" id="btns"></div>
+</div>
+<div class="fade" id="fade"></div>
+
+<script>
+const line = document.getElementById('line'), btns = document.getElementById('btns'), fade = document.getElementById('fade');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
+async function say(text, speed = 34) {
+  line.textContent = '';
+  if (quick) { line.textContent = text; return; }
+  for (const ch of text) { line.textContent += ch; await sleep(speed); }
+}
+function offer(choices) {
+  btns.innerHTML = '';
+  for (const [label, fn] of choices) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+    b.addEventListener('click', () => { btns.innerHTML = ''; fn(); }); btns.appendChild(b);
+  }
+  const first = btns.querySelector('button'); if (first) first.focus({ preventScroll: true });
+}
+async function yes() {
+  await say("Smart bird. Don't tell the farmer where you got these.");
+  await sleep(900);
+  fade.classList.add('on');
+  await sleep(950);
+  location.assign('/?backdoor=1'); // ChickenGPT reads this and runs the cheat code script
+}
+async function no() {
+  await say('Suit yourself. You never saw me.');
+  await sleep(700);
+  offer([['Wait... yeah.', yes]]);
+}
+(async () => {
+  await sleep(600);
+  await say('Psst.');
+  await sleep(700);
+  await say('Hey. You.');
+  await sleep(600);
+  await say('You here to buy some cheat codes for the simulator?');
+  offer([['Yeah.', yes], ["Nah, I'm good.", no]]);
+})();
+</script>
+</body>
+</html>

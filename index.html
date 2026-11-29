@@ -572,16 +572,49 @@ const capFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
 let lastDuckweedLead = null;
 let lastAfroDuck = "";
 const CHICKEN_911 = "https://raising-chickens.org/chicken-911.php";
+/* ---------- the cheat code script: every secret and how to find it ----------
+   Runs when you type the old cheat code, or when Cyber Chicken sends you here from the back door
+   (cyberchicken.online -> /backdoor/ -> /?backdoor=1). The coop clock stays unexplained, on purpose. */
+const SECRETS = [
+  ["ChickenGPT", "The cheat code: type it spelled out. up up down down left right left right b a b a."],
+  ["ChickenGPT", "The Red Room: type \"red room\"."],
+  ["ChickenGPT", "The back room: type \"velvet rope\"."],
+  ["ChickenGPT", "Root access: type \"sudo cluck\"."],
+  ["ChickenGPT", "Farmer Bob: type \"this is Farmer Bob\". Then try just \"Farmer Bob\"."],
+  ["ChickenGPT", "The label: type \"afro duck\" or \"duckweed\"."],
+  ["ChickenGPT", "Mother Hen, Neil, Lucky, the brain, nuggets, KFC, crossing the road: just ask."],
+  ["ChickenGPT", "The big question: ask \"what came first\"."],
+  ["ChickenGPT", "Ask for strips, tenders or wings. We'll point you to the club."],
+  ["ChickenGPT", "Be rude to the chicken and see who answers."],
+  ["Simulator", "Fill the chaos meter, then press T (REX on phones). The T-Rex eats people."],
+  ["Simulator", "Press L: Lucky the alien beams a human up."],
+  ["Simulator", "Press C: the corn cannon."],
+  ["Simulator", "Hold E next to a dog to train it, then press E to ride it (DOG on phones)."],
+  ["Simulator", "Press P to poop. Humans step in it. They are not happy."],
+  ["Simulator", "Stand on the train tracks north of town and wait."],
+  ["Simulator", "Sprint for a while. The chicken calls a cadence."],
+  ["Simulator", "Blocky Steve wanders in now and then. Meet him as the T-Rex."],
+  ["Simulator", "Asriel, the black cat, will taunt you. Do NOT laser the cat."],
+];
+async function cheatReveal(fromBackdoor) {
+  glitch("flicker", 900);
+  await say("[CHEAT CODE ACCEPTED]", "sys", null, 24);
+  await say(fromBackdoor
+    ? "CHICKENGPT: ...Cyber Chicken sent you, huh. He talks too much. Fine. Here's everything."
+    : "CHICKENGPT: ...You remembered. The coop owes you one. Here's everything.", "bot", null, 22);
+  for (const [where, how] of SECRETS) await say("  [" + where + "] " + how, "sys", null, 4);
+  sayLink("Play the Chicken Simulator", "/chicken-simulator/");
+  await say("CHICKENGPT: You didn't get these from me.", "bot", null, 22);
+}
+
 const EGGS = [
   /* the Red Room: a red door, clucking, "UNAUTHORIZED PERSON", back to the terminal */
   [/\bred\s*room\b/i, () => redRoom()],
   /* the chat code: the old cheat code, typed out in words (arrows don't count, it must be spelled out) */
   [/\bup\W+up\W+down\W+down\W+left\W+right\W+left\W+right\W+b\W+a\W+(b\W+a|start)\b/i, async () => {
-    glitch("flicker", 900);
-    await say("[CHEAT CODE ACCEPTED]", "sys", null, 24);
-    await say("CHICKENGPT: ...You remembered. +30 lives. The coop owes you one.", "bot", null, 26);
     const lac = document.getElementById("lac");
     if (lac) { lac.style.transition = "color .4s"; lac.style.color = "#ff2a2a"; setTimeout(() => { lac.style.color = ""; }, 2400); }
+    await cheatReveal(false);
   }],
   /* the hint: asking about the clock, a code or a cheat */
   [/\b(lac|clock|coop\s+time|cheat(\s*codes?)?|codes?|hint|secret)\b/i, async () => {
@@ -1176,6 +1209,10 @@ for (const cmd of TOUCH) {
   await say("Type help or ? if you're lost, or tap a button below the screen. Chickens are always lost.", "sys", null, 8);
   await sleep(400);
   await say("CHICKENGPT: Hello. I am ChickenGPT. What is troubling you today?", "bot");
+  if (new URLSearchParams(location.search).has("backdoor")) { // sent here by Cyber Chicken
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+    await sleep(500); await cheatReveal(true);
+  }
   setBusy(false);
   if (!matchMedia("(pointer: coarse)").matches) input.focus();
 })();
