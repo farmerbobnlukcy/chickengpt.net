@@ -81,6 +81,7 @@ export const sfx = {
   bell() { for (let i = 0; i < 6; i++) tone('square', 1250, 1200, 0.12, 0.12, i * 0.28); },
   crash() { noise(1.2, 0.9, 700); tone('square', 600, 80, 0.8, 0.3); tone('sine', 90, 30, 1.0, 0.7, 0.1); noise(0.5, 0.5, 3000, 0.35); },
   coin() { tone('square', 988, 988, 0.08, 0.18); tone('square', 1319, 1319, 0.22, 0.18, 0.08); },
+  chomp() { tone('square', 220, 90, 0.12, 0.35); noise(0.12, 0.5, 900, 0.02); tone('square', 180, 70, 0.14, 0.3, 0.16); noise(0.1, 0.4, 700, 0.17); },
   plop() { tone('sine', 260, 90, 0.12, 0.25); },
   splat() { noise(0.18, 0.5, 600); tone('sine', 180, 60, 0.15, 0.3); },
   boing() { tone('triangle', 180, 520, 0.25, 0.3); tone('sine', 520, 240, 0.2, 0.15, 0.12); },
@@ -104,13 +105,13 @@ export const sfx = {
   rocket() { noise(0.6, 0.35, 1800); tone('sawtooth', 220, 900, 0.5, 0.12); },
   // the Blocky Steve moment: the user's clip if it loaded, else an original placeholder jingle.
   // Goes through master, so the M / sound toggle mutes it. Returns 'file', 'synth' or null (silent).
-  lavaChicken(clip = 6) {
+  lavaChicken(clip = 4) {
     if (!ctx || !on || ctx.state !== 'running') return null;
     if (lavaPlay) { try { lavaPlay.stop(); } catch (e) {} lavaPlay = null; }
     if (lavaBuf) {
       const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime, len = Math.min(clip, lavaBuf.duration);
       s.buffer = lavaBuf; g.gain.setValueAtTime(1.6, t);
-      g.gain.setValueAtTime(1.6, t + Math.max(0, len - 0.6)); g.gain.linearRampToValueAtTime(0.0001, t + len);
+      g.gain.setValueAtTime(1.6, t + Math.max(0, len - 0.35)); g.gain.linearRampToValueAtTime(0.0001, t + len);
       s.connect(g); g.connect(master); s.start(t); s.stop(t + len + 0.05);
       s.onended = () => { if (lavaPlay === s) lavaPlay = null; }; lavaPlay = s;
       return 'file';

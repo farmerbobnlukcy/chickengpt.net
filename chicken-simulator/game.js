@@ -822,7 +822,7 @@ function updatePlayer(dt) {
   if (rex) {
     P.tail.rotation.y = Math.sin(player.phase) * 0.25; P.armL.rotation.x = Math.sin(performance.now() / 120) * 0.4; P.armR.rotation.x = -P.armL.rotation.x;
     player.stepT += hs * dt; if (player.onGround && player.stepT > 3.2) { player.stepT = 0; sfx.stomp(); shake = Math.max(shake, 0.25); stompRing(); }
-    player.rexT -= dt; stats.charge = REX_COST * Math.max(0, player.rexT / 30); if (player.rexT <= 0) endRex();
+    if (!bust) player.rexT -= dt; stats.charge = REX_COST * Math.max(0, player.rexT / 30); if (player.rexT <= 0) endRex();
   }
 }
 function stompRing() { burst(player.pos.clone().add(new THREE.Vector3(0, 0.2, 0)), 14, [0x8d6e63, 0xa1887f], { speed: 5, up: 0.4, size: 0.25 }); }
@@ -1145,24 +1145,77 @@ function updateRockets(dt) {
 }
 
 // ---------- Blocky Steve: he wanders up, the chicken deals with it ----------
-// turn (lava chicken sound, input locked, face him) -> fire (laser eyes ~1.3 s) -> poof + callout -> after -> control back
-// endBust() always unlocks: it runs at the end, on the maxTime failsafe, on any error, on game over and on restart.
+// The whole scene is SV.sceneTime (4 s): input locks, the first 4 s of the lava chicken clip play, then control comes back.
+// chicken: turn -> fire (laser eyes) -> poof (smoke + fire sprites) + D.chicken.steveBust -> after
+// T-Rex:   turn -> fire (he's cooked, burning) -> walk up -> eat (lift into the jaw, chomp) + D.chicken.steveEat -> after
+// endBust() always unlocks: it runs at sceneTime, on any error, on game over and on restart.
 const SV = ENTITIES.steve;
 let bust = null;
 function startBust(e) {
   if (bust || !started || ending || standoff || !e || !e.alive || e.state === 'busted') return false;
   e.state = 'busted';
-  bust = { phase: 'turn', t: 0, total: 0, e, face: player.heading, laser: false, aim: center(e), sound: null };
+  bust = { phase: 'turn', t: 0, total: 0, e, face: player.heading, laser: false, aim: center(e), sound: null, rex: player.isRex };
   try { bust.sound = sfx.lavaChicken(SV.soundClip); } catch (err) { console.error(err); }
   if (joke) joke = null; if (cadence) cadence = null;
   return true;
+}
+// little pixel sprites for smoke and fire, drawn once on tiny canvases (nearest-filtered to stay blocky)
+function pixTex(rows, pal) {
+  const c = document.createElement('canvas'); c.width = c.height = rows.length; const g = c.getContext('2d');
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (pal[ch]) { g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); } }));
+  const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t;
+}
+const SMOKE_ROWS = ['...aaaa.','..abbbba','.abbbbba','abbbccba','abbbccba','.abbbbba','..abbba.','...aaa..'];
+const FIRE_ROWS = [['...a....','...ab...','..abb.a.','.abbba..','.abcbba.','abccbba.','abcccba.','.abcba..'],
+                   ['....a...','..a.ba..','..abba..','.abbbba.','.abccba.','abcccbba','.abcccba','..abba..']];
+const FX_TEX = {
+  smoke: pixTex(SMOKE_ROWS, { a: '#6f6a64', b: '#9a948c', c: '#c9c3b9' }),
+  fire: FIRE_ROWS.map(r => pixTex(r, { a: '#e0251b', b: '#ff7b00', c: '#ffd000' })),
+};
+const fxs = [];
+function fxSprite(kind, pos, o = {}) {
+  if (fxs.length > 80) { scene.remove(fxs[0].sp); fxs[0].sp.material.dispose(); fxs.shift(); }
+  const m = new THREE.SpriteMaterial({ map: kind === 'fire' ? FX_TEX.fire[0] : FX_TEX.smoke, transparent: true, depthWrite: false, opacity: o.opacity ?? 0.95 });
+  const sp = new THREE.Sprite(m); sp.position.copy(pos); const s = o.size ?? 0.6; sp.scale.set(s, s, 1); sp.renderOrder = 5; scene.add(sp);
+  const f = { sp, kind, life: o.life ?? (kind === 'fire' ? 0.7 : 1.4), s, grow: o.grow ?? (kind === 'fire' ? -0.4 : 1.1),
+    v: new THREE.Vector3(rand(-1, 1) * (o.speed ?? 0.8), o.up ?? (kind === 'fire' ? 1.8 : 1.1), rand(-1, 1) * (o.speed ?? 0.8)), t: 0 };
+  f.max = f.life; fxs.push(f); return f;
+}
+function fxBurst(pos, nSmoke, nFire, spread = 0.5, scale = 1) {
+  for (let i = 0; i < nSmoke; i++) fxSprite('smoke', pos.clone().add(new THREE.Vector3(rand(-1, 1) * spread, rand(-0.3, 0.6) * spread, rand(-1, 1) * spread)), { size: rand(0.6, 1.1) * scale, speed: 1.4 * scale });
+  for (let i = 0; i < nFire; i++) fxSprite('fire', pos.clone().add(new THREE.Vector3(rand(-1, 1) * spread, rand(-0.5, 0.4) * spread, rand(-1, 1) * spread)), { size: rand(0.45, 0.8) * scale, speed: 1.0 * scale });
+}
+function updateFx(dt) {
+  for (let i = fxs.length - 1; i >= 0; i--) {
+    const f = fxs[i]; f.t += dt; f.life -= dt;
+    if (f.life <= 0) { scene.remove(f.sp); f.sp.material.dispose(); fxs.splice(i, 1); continue; }
+    f.sp.position.addScaledVector(f.v, dt); f.v.multiplyScalar(1 - dt * 1.5);
+    const s = Math.max(0.05, f.s * (1 + f.grow * f.t)); f.sp.scale.set(s, s, 1);
+    f.sp.material.opacity = Math.min(1, f.life / f.max * 1.6) * (f.kind === 'smoke' ? 0.85 : 1);
+    if (f.kind === 'fire') f.sp.material.map = FX_TEX.fire[Math.floor(f.t * 12) % 2]; // flicker
+  }
 }
 function poofSteve(e) {
   if (!e || e.remove) return;
   const c = center(e);
   burst(c, 34, [0x14a5a5, 0x3a3ab0, 0x4a2f1b, 0xc69a72, 0xffffff], { speed: 6, size: 0.22 });
   burst(c, 14, [0x9a948c, 0xbdb6ab, 0xeeeeee], { speed: 2, g: -2, life: 1.4, size: 0.5, spread: 0.6 });
+  fxBurst(c, 10, 8, 0.6);
   e.alive = false; e.remove = true; sfx.poof(); sfx.pop();
+}
+// lasered by the T-Rex: every block goes charred brown (new materials, so other models keep theirs)
+function cookSteve(e) {
+  if (!e || e.cooked) return; e.cooked = true;
+  const c = new THREE.Color(), char = new THREE.Color(0x3a1d0c);
+  e.obj.traverse(o => { if (o.isMesh && o.material && o.material.color) { c.copy(o.material.color).lerp(char, 0.72); o.material = mat(c.getHex()); } });
+  fxBurst(center(e).add(new THREE.Vector3(0, 0.5, 0)), 0, 7, 0.45, 1.3); sfx.poof();
+}
+function eatSteve(e) {
+  if (!e || e.remove) return;
+  const c = center(e);
+  burst(c, 18, [0x3a1d0c, 0x5a3418, 0x2a1408], { speed: 3, size: 0.16 });
+  fxBurst(c, 6, 2, 0.4);
+  e.alive = false; e.remove = true; sfx.chomp();
 }
 function endBust() {
   if (!bust) return;
@@ -1170,26 +1223,47 @@ function endBust() {
   try { if (B.e && B.e.state === 'busted' && !B.e.remove) poofSteve(B.e); } catch (err) { console.error(err); }
   jumpQueued = false; chatterT = Math.max(chatterT, 8);
 }
+function steveLine(text, life) { chickCD = 1.4; return popup(text, null, 'say chick long', life, { v: player.pos, dy: player.isRex ? 6.5 : 1.9 }); } // wraps on narrow screens
 function updateSteve(dt) {
   try {
+    updateFx(dt);
     if (!bust) {
       if (!started || ending || standoff) return;
       for (const e of entities) if (e.kind === 'steve' && e.alive && e.state === 'ok' && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < SV.triggerRange) { startBust(e); break; }
       if (!bust) return;
     }
     const B = bust, e = B.e; B.t += dt; B.total += dt;
-    if (ending || B.total > SV.maxTime) { endBust(); return; }
-    if (e && !e.remove) { B.face = Math.atan2(e.pos.x - player.pos.x, e.pos.z - player.pos.z); B.aim.copy(center(e)); B.aim.y += 0.45; }
-    yaw = turnTo(yaw, B.face, dt * 2.5); // the camera swings around behind him
+    if (ending || B.total >= SV.sceneTime) { endBust(); return; }
+    if (B.rex && !player.isRex) B.rex = false; // T-Rex ran out some other way: finish as the chicken
+    const T = B.rex ? SV.rex : SV.chicken;
+    if (e && !e.remove) { B.face = Math.atan2(e.pos.x - player.pos.x, e.pos.z - player.pos.z); if (B.phase !== 'eat') { B.aim.copy(center(e)); B.aim.y += 0.45; } }
+    yaw = turnTo(yaw, B.face + (B.rex ? SV.rex.camSide : 0), dt * 2.5); // the camera swings around behind him (side-on for the T-Rex, so its body doesn't hide him)
     if (B.phase === 'turn') {
-      if (B.t > SV.turnTime || (B.t > 0.2 && Math.abs(angDiff(B.face, player.heading)) < 0.12)) { B.phase = 'fire'; B.t = 0; B.laser = true; }
+      if (B.t > T.turnTime || (B.t > 0.2 && Math.abs(angDiff(B.face, player.heading)) < 0.12)) { B.phase = 'fire'; B.t = 0; B.laser = true; }
     } else if (B.phase === 'fire') {
       if (Math.random() < dt * 30) burst(B.aim, 1, [0xffd000, 0xff4a1a, 0xffffff], { speed: 4, size: 0.1, life: 0.4 });
-      if (B.t > SV.laserTime) {
-        B.laser = false; poofSteve(e); B.phase = 'after'; B.t = 0; shake = Math.max(shake, 0.4);
-        chickCD = 1.4; B.bubble = popup(D.chicken.steveBust, null, 'say chick long', 6.5, { v: player.pos, dy: player.isRex ? 6.5 : 1.9 }); // wraps on narrow screens
+      if (Math.random() < dt * 10) fxSprite('fire', B.aim, { size: 0.4 });
+      if (B.t > T.laserTime) {
+        B.laser = false; B.t = 0; shake = Math.max(shake, 0.4);
+        if (B.rex) { cookSteve(e); B.phase = 'walk'; B.from = player.pos.clone(); }
+        else { poofSteve(e); B.phase = 'after'; B.bubble = steveLine(D.chicken.steveBust, 4.5); }
       }
-    } else if (B.t > SV.afterTime) endBust();
+    } else if (B.phase === 'walk') { // the T-Rex stomps up to him, whatever the distance, in walkTime
+      const k = Math.min(1, B.t / T.walkTime), d = Math.hypot(e.pos.x - B.from.x, e.pos.z - B.from.z), stop = Math.max(0, d - T.reach);
+      const ease = k * k * (3 - 2 * k), ux = (e.pos.x - B.from.x) / (d || 1), uz = (e.pos.z - B.from.z) / (d || 1);
+      player.pos.x = B.from.x + ux * stop * ease; player.pos.z = B.from.z + uz * stop * ease; player.vel.x = player.vel.z = 0;
+      collide(player.pos, player.r, player.pos.y); player.rex.position.copy(player.pos);
+      const P = player.rex.userData.parts, a = Math.sin(B.t * 14) * 0.6; P.legL.rotation.x = a; P.legR.rotation.x = -a;
+      if (Math.random() < dt * 7) fxSprite('fire', center(e).add(new THREE.Vector3(rand(-0.45, 0.45), rand(-0.2, 0.9), rand(-0.45, 0.45))), { size: rand(0.5, 0.75), speed: 0.3 });
+      if (Math.random() < dt * 4) fxSprite('smoke', e.pos.clone().add(new THREE.Vector3(0, e.h + 0.9, 0)), { size: 0.5, speed: 0.2, up: 1.6 });
+      if (k >= 1) { B.phase = 'eat'; B.t = 0; B.lift = e.pos.clone(); sfx.stomp(); shake = Math.max(shake, 0.3); }
+    } else if (B.phase === 'eat') { // jaw opens, he rises into it, chomp
+      const P = player.rex.userData.parts, k = Math.min(1, B.t / T.eatTime);
+      P.jaw.rotation.x = k < 0.8 ? 0.6 : 0;
+      const mouth = P.head.localToWorld(new THREE.Vector3(0, -0.4, 1.4)); mouth.y -= e.h * 0.5;
+      e.pos.lerpVectors(B.lift, mouth, Math.min(1, k * 1.4)); e.obj.scale.setScalar(Math.max(0.2, 1 - k * 0.7));
+      if (k >= 0.8 && !e.remove) { eatSteve(e); shake = Math.max(shake, 0.35); B.bubble = steveLine(D.chicken.steveEat, 3); B.phase = 'after'; B.t = 0; }
+    }
   } catch (err) { stats.errors++; console.error(err); endBust(); }
 }
 
@@ -1356,7 +1430,7 @@ window.__chicken = {
   spawnTrain: d => spawnTrain(d), get trainState() { return train ? { state: train.state, x: train.x, dir: train.dir, t: train.t } : null; },
   get chatter() { return { joke: joke && joke.punch, cadence: cadence && cadence.i, chatterT, cadenceCD }; }, setChatter(t, c) { chatterT = t; if (c != null) cadenceCD = c; },
   get standoff() { return standoff ? { phase: standoff.phase, t: standoff.t, laser: standoff.laser } : null; }, get rockets() { return rockets.length; },
-  get bust() { return bust ? { phase: bust.phase, t: bust.t, total: bust.total, laser: bust.laser, sound: bust.sound } : null; },
+  get bust() { return bust ? { phase: bust.phase, t: bust.t, total: bust.total, laser: bust.laser, sound: bust.sound, rex: bust.rex } : null; },
   get inputLocked() { return !!bust; }, get lavaLoaded() { return sfx.lavaLoaded; },
   spawnSteve(dist = 20) { const a = rand(0, Math.PI * 2); return spawn('steve', new THREE.Vector3(clamp(player.pos.x + Math.sin(a) * dist, -100, 100), 0, clamp(player.pos.z + Math.cos(a) * dist, -100, 100))); },
   standOnTrack(x = 0) { player.pos.set(x, 0, TRK.z); player.vel.set(0, 0, 0); player.onGround = true; },

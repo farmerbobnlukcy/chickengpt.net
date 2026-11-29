@@ -78,6 +78,8 @@ export const DIALOGUE = {
     standoffFire: ['Choo-choo THIS.', 'Last stop.', 'End of the line.'],
     // right after he lasers Blocky Steve into a poof
     steveBust: "That's enough of that crap. Speaking of which, how many megatons of TNT is required to cause Yellowstone to erupt?",
+    // the T-Rex version: he lasers Steve cooked, then eats him
+    steveEat: "Tasty Steve, Really Tasty",
   },
 
   // ---- Regular townsfolk ----

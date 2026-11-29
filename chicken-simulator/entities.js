@@ -84,14 +84,13 @@ export const ENTITIES = {
   steve: {
     name: 'Blocky Steve', type: 'steve',
     look: 'Cube-headed block man: brown hair, teal shirt, blue pants, a simple pixel face',
-    behavior: 'Shows up far away and wanders toward the chicken. Gets too close: the lava chicken sound plays, the chicken stops, turns, and lasers him into a poof, then says D.chicken.steveBust.',
+    behavior: 'Shows up far away and wanders toward the chicken. Gets too close: the lava chicken sound plays, the chicken stops, turns, and lasers him into a poof, then says D.chicken.steveBust. As the T-Rex: lasers him cooked, walks up and eats him, says D.chicken.steveEat. All in sceneTime.',
     make: makeSteve, r: 0.4, hp: Infinity, pts: 0, speed: 2.2,
     triggerRange: 4.5,   // how close he gets before the chicken deals with him
-    turnTime: 0.7,       // most seconds spent turning to face him
-    laserTime: 1.3,      // seconds of laser eyes before he poofs
-    afterTime: 0.4,      // a beat after the poof before control comes back
-    maxTime: 6,          // failsafe: the scene always ends (and input unlocks) by this many seconds
-    soundClip: 6,        // seconds of sounds/lava_chicken.* to play before it fades out
+    sceneTime: 4,        // the whole scene: input is locked for exactly this long, then control comes back
+    soundClip: 4,        // seconds of sounds/lava_chicken.* to play (the first 4 s), fading out at the end
+    chicken: { turnTime: 0.6, laserTime: 1.3 },                             // then poof + D.chicken.steveBust, rest of the 4 s
+    rex: { turnTime: 0.5, laserTime: 1.0, walkTime: 0.9, eatTime: 0.6, reach: 2.4, camSide: 1.25 }, // cooked, walk up, eat + D.chicken.steveEat
   },
   car: {
     name: 'Car', type: 'vehicle',
