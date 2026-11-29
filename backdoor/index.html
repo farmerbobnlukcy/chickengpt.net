@@ -12,7 +12,7 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--amber); font-family: "Courier New", Courier, monospace; overflow: hidden; }
   /* the alley: brick wall, wet ground, one bad light */
-  .alley { position: fixed; inset: 0;
+  .alley { position: fixed; inset: 0; z-index: 0; pointer-events: none;
     background:
       radial-gradient(60% 45% at 50% 18%, rgba(255,200,120,.16), transparent 70%),
       repeating-linear-gradient(0deg, var(--mortar) 0 3px, transparent 3px 34px),
@@ -22,6 +22,7 @@
     background: linear-gradient(180deg, rgba(255,176,0,.06), transparent 40%), repeating-linear-gradient(90deg, rgba(255,255,255,.02) 0 2px, transparent 2px 9px); }
   .lamp { position: absolute; left: 50%; top: 0; width: 160px; height: 10px; margin-left: -80px; background: #333; border-radius: 0 0 6px 6px; box-shadow: 0 6px 40px 10px rgba(255,190,110,.35); animation: buzz 6s infinite; }
   @keyframes buzz { 0%, 92%, 100% { opacity: 1 } 93% { opacity: .2 } 94% { opacity: 1 } 96% { opacity: .35 } }
+  .stage { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
   .scene { position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%); width: min(760px, 96vw); }
   .scene svg { display: block; width: 100%; height: auto; overflow: visible; }
   /* smoke from the cigarette: soft puffs that drift up and fade */
@@ -35,14 +36,14 @@
   .bob { animation: bob 3.2s ease-in-out infinite; transform-origin: 470px 330px; }
   @keyframes bob { 0%, 100% { transform: rotate(0) } 50% { transform: rotate(-1.6deg) } }
   /* the dialogue: an old terminal box, like the rest of ChickenGPT */
-  .talk { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(720px, calc(100vw - 24px));
+  .talk { position: fixed; z-index: 3; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(720px, calc(100vw - 24px));
     background: rgba(8,6,2,.92); border: 2px solid var(--dim); border-radius: 4px; padding: 14px 16px 16px; box-shadow: 0 0 24px rgba(255,176,0,.12); }
   .who { color: var(--red); font-weight: bold; letter-spacing: .12em; font-size: 13px; margin-bottom: 6px; text-shadow: 0 0 6px rgba(255,42,42,.6); }
   #line { min-height: 2.6em; font-size: clamp(16px, 2.6vw, 20px); line-height: 1.35; text-shadow: 0 0 8px rgba(255,176,0,.45); }
   .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; min-height: 44px; }
   .btns button { font: inherit; font-size: 16px; color: var(--amber); background: transparent; border: 1px solid var(--dim); border-radius: 3px; padding: 9px 16px; min-height: 44px; cursor: pointer; text-shadow: 0 0 6px rgba(255,176,0,.5); }
   .btns button:hover, .btns button:focus-visible { background: var(--amber); color: #120a00; outline: none; text-shadow: none; }
-  .fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .9s; }
+  .fade { position: fixed; z-index: 5; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .9s; }
   .fade.on { opacity: 1; }
   /* phones: zoom in on the chicken and the box; the door can hang off the left edge */
   @media (max-width: 600px) and (min-height: 561px) { .scene { width: 185vw; transform: translateX(-60%); bottom: 24%; } }
@@ -53,7 +54,7 @@
 <body>
 <div class="alley" aria-hidden="true"><div class="lamp"></div></div>
 
-<div class="scene" aria-hidden="true">
+<div class="stage" aria-hidden="true"><div class="scene">
 <svg viewBox="0 0 760 420" xmlns="http://www.w3.org/2000/svg">
   <!-- the back door: riveted steel, a slot, a stencil -->
   <g>
@@ -127,7 +128,7 @@
     <circle class="puff" cx="630" cy="200" r="7"/>
   </g>
 </svg>
-</div>
+</div></div>
 
 <div class="talk" role="dialog" aria-live="polite" aria-label="Cyber Chicken">
   <div class="who">CYBER CHICKEN</div>

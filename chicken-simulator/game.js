@@ -809,8 +809,21 @@ function rayBox(w) {
   return tmin;
 }
 let firing = false, aimed = null;
+// laser cooldown: your own fire builds heat; at laserHeat seconds the eyes overheat and need laserCool seconds.
+// Scripted scenes (Steve, the train standoff) fire for free.
+let laserHeat = 0, overheatT = 0;
 function updateLaser(dt) {
-  firing = started && !ending && (bust ? bust.laser : standoff ? standoff.laser : (mouseFire || touchFire || keys.has('KeyF')));
+  const LP = ENTITIES.player, wants = mouseFire || touchFire || keys.has('KeyF');
+  const scripted = !!(bust || standoff);
+  if (overheatT > 0) { overheatT -= dt; laserHeat = Math.max(0, LP.laserHeat * overheatT / LP.laserCool); }
+  firing = started && !ending && (bust ? bust.laser : standoff ? standoff.laser : (wants && overheatT <= 0));
+  if (!scripted && overheatT <= 0) {
+    if (firing) laserHeat += dt; else laserHeat = Math.max(0, laserHeat - dt * 1.5);
+    if (laserHeat >= LP.laserHeat) { overheatT = LP.laserCool; firing = false; toast('LASERS OVERHEATED', 1.2); sfx.poof(); }
+  }
+  const hot = overheatT > 0, hb = $('heat');
+  if (hb) { hb.style.display = laserHeat > 0.05 ? 'block' : 'none'; hb.firstChild.style.width = Math.min(100, laserHeat / LP.laserHeat * 100).toFixed(1) + '%'; hb.classList.toggle('hot', hot); }
+  $('cross').classList.toggle('hot', hot);
   const res = bust ? { point: bust.aim.clone(), e: null } : standoff && standoff.laser ? { point: standoff.aim.clone(), e: null } : pick(); aimed = res.e;
   $('cross').classList.toggle('on', !!aimed);
   sfx.laser(firing, player.isRex);
@@ -1503,7 +1516,7 @@ window.__chicken = {
   get chatter() { return { joke: joke && joke.punch, cadence: cadence && cadence.i, chatterT, cadenceCD }; }, setChatter(t, c) { chatterT = t; if (c != null) cadenceCD = c; },
   get standoff() { return standoff ? { phase: standoff.phase, t: standoff.t, laser: standoff.laser } : null; }, get rockets() { return rockets.length; },
   get bust() { return bust ? { phase: bust.phase, t: bust.t, total: bust.total, laser: bust.laser, sound: bust.sound, rex: bust.rex } : null; },
-  get inputLocked() { return !!bust; }, get lavaLoaded() { return sfx.lavaLoaded; }, get lavaPlaying() { return sfx.lavaPlaying; }, get yaw() { return yaw; },
+  get inputLocked() { return !!bust; }, get lavaLoaded() { return sfx.lavaLoaded; }, get lavaPlaying() { return sfx.lavaPlaying; }, get yaw() { return yaw; }, get laser() { return { heat: laserHeat, overheat: overheatT, firing }; },
   spawnSteve(dist = 20) { const a = rand(0, Math.PI * 2); return spawn('steve', new THREE.Vector3(clamp(player.pos.x + Math.sin(a) * dist, -100, 100), 0, clamp(player.pos.z + Math.cos(a) * dist, -100, 100))); },
   standOnTrack(x = 0) { player.pos.set(x, 0, TRK.z); player.vel.set(0, 0, 0); player.onGround = true; },
   spawnBlackCat() { if (countOf('blackcat') >= QUANTITIES.blackcat.max) return true; const e = spawn('blackcat', new THREE.Vector3(player.pos.x + Math.sin(yaw) * 6, 0, player.pos.z + Math.cos(yaw) * 6)); return !!e; },

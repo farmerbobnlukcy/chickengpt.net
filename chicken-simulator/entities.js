@@ -14,6 +14,8 @@ export const ENTITIES = {
     look: 'White low-poly chicken with glowing red laser eyes; becomes a green T-Rex when the meter is full',
     behavior: 'You. Walks, sprints, jumps and flaps, fires laser eyes, trains and rides dogs, turns into a T-Rex.',
     make: () => makeChicken(0xffffff), r: 0.45,
+    laserHeat: 3,     // seconds of steady fire before the laser eyes overheat
+    laserCool: 2,     // seconds an overheated laser needs before it fires again (heat drains at 1.5x while you rest)
   },
   trash: {
     name: 'Trash Can', type: 'prop',
