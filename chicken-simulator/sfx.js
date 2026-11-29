@@ -11,6 +11,25 @@ function loadLava() {
     .then(buf => { if (buf) lavaBuf = buf; }).catch(() => { lavaBuf = null; });
 }
 
+// two more of the owner's clips: the train standoff song (a 6 s cut, 1:00-1:06) and the TheHannah sting
+const CLIPS = { train: new URL('./sounds/chicken_train.mp3', import.meta.url).href, knew: new URL('./sounds/he_knew.mp3', import.meta.url).href };
+const clipBuf = {}; let clipsTried = false;
+function loadClips() {
+  if (clipsTried || !ctx) return; clipsTried = true;
+  for (const [k, url] of Object.entries(CLIPS))
+    fetch(url).then(r => (r.ok ? r.arrayBuffer() : null))
+      .then(b => b && new Promise((ok, bad) => ctx.decodeAudioData(b, ok, bad)))
+      .then(buf => { if (buf) clipBuf[k] = buf; }).catch(() => {});
+}
+function playClip(k, vol = 1.4) { // returns the clip length in seconds, or 0 if it can't play
+  const buf = clipBuf[k]; if (!buf || !ctx || !on || ctx.state !== 'running') return 0;
+  const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
+  s.buffer = buf; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.03);
+  g.gain.setValueAtTime(vol, t + Math.max(0.05, buf.duration - 0.08)); g.gain.linearRampToValueAtTime(0.0001, t + buf.duration);
+  s.connect(g); g.connect(master); s.start(t); s.stop(t + buf.duration + 0.02);
+  return buf.duration;
+}
+
 export function initAudio() {
   try {
     if (!ctx) {
@@ -18,7 +37,7 @@ export function initAudio() {
       master = ctx.createGain(); master.gain.value = 0.35; master.connect(ctx.destination);
     }
     if (ctx.state === 'suspended') ctx.resume();
-    loadLava();
+    loadLava(); loadClips();
   } catch (e) { ctx = null; }
 }
 export function toggleSound() { on = !on; if (master) master.gain.value = on ? 0.35 : 0; return on; }
@@ -129,6 +148,11 @@ export const sfx = {
     tone('sawtooth', 220, 1100, 0.1, 0.18, 0.13); noise(0.1, 0.3, 3000, 0.13);
   },
   get lavaPlaying() { return !!lavaPlay; },
+  // the train standoff: the owner's clip on a loop if it loaded, else the original chiptune. Returns seconds until the next loop.
+  trainSong() { return playClip('train', 1.3) || this.song(); },
+  // TheHannah shows up: "at this moment he knew he messed up"
+  heKnew() { return playClip('knew', 1.6); },
+  get clipsLoaded() { return Object.keys(clipBuf); },
   get lavaLoaded() { return !!lavaBuf; },
   ding() { tone('sine', 880, 880, 0.15, 0.3); tone('sine', 1320, 1320, 0.25, 0.3, 0.12); },
 };

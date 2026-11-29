@@ -1170,7 +1170,7 @@ function endStandoff() {
 }
 function updateStandoff(dt) {
   const S = standoff; S.t += dt;
-  if ((S.songT -= dt) <= 0) S.songT = sfx.song();
+  if ((S.songT -= dt) <= 0) S.songT = sfx.trainSong();
   if ((S.phase === 'brake' || S.phase === 'wait') && (S.lineT -= dt) <= 0) standoffLine();
   yaw = turnTo(yaw, S.face, dt * 2); // the camera swings around behind him
   if (S.phase === 'brake') {
@@ -1359,6 +1359,7 @@ let ending = null, round = 1;
 function triggerHannah(cat) {
   if (ending) return;
   endBust();
+  try { sfx.heKnew(); } catch (err) { console.error(err); } // "at this moment he knew he messed up"
   ending = { phase: 'enter', t: 0, cat, ph: 0, quipT: 1.5, quips: 0 };
   mouseFire = touchFire = false; keys.clear(); actHeld = false; sfx.laser(false, false);
   if (player.riding) dismount();
@@ -1516,7 +1517,7 @@ window.__chicken = {
   get chatter() { return { joke: joke && joke.punch, cadence: cadence && cadence.i, chatterT, cadenceCD }; }, setChatter(t, c) { chatterT = t; if (c != null) cadenceCD = c; },
   get standoff() { return standoff ? { phase: standoff.phase, t: standoff.t, laser: standoff.laser } : null; }, get rockets() { return rockets.length; },
   get bust() { return bust ? { phase: bust.phase, t: bust.t, total: bust.total, laser: bust.laser, sound: bust.sound, rex: bust.rex } : null; },
-  get inputLocked() { return !!bust; }, get lavaLoaded() { return sfx.lavaLoaded; }, get lavaPlaying() { return sfx.lavaPlaying; }, get yaw() { return yaw; }, get laser() { return { heat: laserHeat, overheat: overheatT, firing }; },
+  get inputLocked() { return !!bust; }, get lavaLoaded() { return sfx.lavaLoaded; }, get lavaPlaying() { return sfx.lavaPlaying; }, get clipsLoaded() { return sfx.clipsLoaded; }, get yaw() { return yaw; }, get laser() { return { heat: laserHeat, overheat: overheatT, firing }; },
   spawnSteve(dist = 20) { const a = rand(0, Math.PI * 2); return spawn('steve', new THREE.Vector3(clamp(player.pos.x + Math.sin(a) * dist, -100, 100), 0, clamp(player.pos.z + Math.cos(a) * dist, -100, 100))); },
   standOnTrack(x = 0) { player.pos.set(x, 0, TRK.z); player.vel.set(0, 0, 0); player.onGround = true; },
   spawnBlackCat() { if (countOf('blackcat') >= QUANTITIES.blackcat.max) return true; const e = spawn('blackcat', new THREE.Vector3(player.pos.x + Math.sin(yaw) * 6, 0, player.pos.z + Math.cos(yaw) * 6)); return !!e; },
