@@ -3,7 +3,7 @@
 // sfx.lavaChicken() plays a short synthesized placeholder jingle instead.
 let ctx = null, master = null, laser = null, on = true;
 const LAVA_URL = new URL('./sounds/lava_chicken.mp3', import.meta.url).href;
-let lavaBuf = null, lavaTried = false, lavaPlay = null;
+let lavaBuf = null, lavaTried = false, lavaPlay = null, lavaGain = null;
 function loadLava() {
   if (lavaTried || !ctx) return; lavaTried = true;
   fetch(LAVA_URL).then(r => (r.ok ? r.arrayBuffer() : null))
@@ -113,7 +113,7 @@ export const sfx = {
       s.buffer = lavaBuf; g.gain.setValueAtTime(1.6, t);
       g.gain.setValueAtTime(1.6, t + Math.max(0, len - 0.35)); g.gain.linearRampToValueAtTime(0.0001, t + len);
       s.connect(g); g.connect(master); s.start(t); s.stop(t + len + 0.05);
-      s.onended = () => { if (lavaPlay === s) lavaPlay = null; }; lavaPlay = s;
+      s.onended = () => { if (lavaPlay === s) lavaPlay = null; }; lavaPlay = s; lavaGain = g;
       return 'file';
     }
     // placeholder: a bubbly rising arpeggio and a lava "bloop" (original, not any real song)
@@ -121,6 +121,14 @@ export const sfx = {
     tone('sine', 180, 60, 0.5, 0.35, 0.9); noise(0.3, 0.25, 700, 0.95);
     return 'synth';
   },
+  // Steve is destroyed: cut the lava chicken music with a quick record scratch (original synth, a "wik-wik")
+  recordScratch() {
+    if (!ctx) return;
+    if (lavaPlay && lavaGain) { const t = ctx.currentTime; try { lavaGain.gain.cancelScheduledValues(t); lavaGain.gain.setValueAtTime(lavaGain.gain.value, t); lavaGain.gain.linearRampToValueAtTime(0.0001, t + 0.12); lavaPlay.stop(t + 0.15); } catch (e) {} lavaPlay = null; }
+    tone('sawtooth', 900, 180, 0.12, 0.22); noise(0.12, 0.35, 2500);
+    tone('sawtooth', 220, 1100, 0.1, 0.18, 0.13); noise(0.1, 0.3, 3000, 0.13);
+  },
+  get lavaPlaying() { return !!lavaPlay; },
   get lavaLoaded() { return !!lavaBuf; },
   ding() { tone('sine', 880, 880, 0.15, 0.3); tone('sine', 1320, 1320, 0.25, 0.3, 0.12); },
 };

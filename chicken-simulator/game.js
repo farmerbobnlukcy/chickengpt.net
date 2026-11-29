@@ -309,6 +309,13 @@ function chickenSay(text, force = false, life = 2.2) {
   chickCD = 1.4; return popup(text, null, 'say chick', life, { v: player.pos, dy: player.isRex ? 6.5 : 1.9 });
 }
 let joke = null, cadence = null, sprintT = 0, cadenceCD = rand(20, 35);
+const CADENCE_BEAT = 1.9; // seconds per cadence line
+function stopCadence() { if (cadence) { cadence.rec.t = cadence.rec.life; cadence = null; } } // drops the box too
+function startCadence() {
+  const L = D.chicken.cadence, rec = popup('', null, 'say chick cadence', L.length * CADENCE_BEAT + 0.6, { v: player.pos, dy: player.isRex ? 6.5 : 2.6 });
+  const lines = L.map((t, k) => { const d = document.createElement('div'); d.textContent = t; if (k === 0) d.className = 'now'; rec.el.appendChild(d); return d; });
+  cadence = { i: 0, t: 0, rec, lines };
+}
 function updateChatter(dt) {
   chickCD -= dt; cadenceCD -= dt; if (ending || !started || standoff || bust) return;
   // the joke: setup, a beat, then the punchline
@@ -316,11 +323,14 @@ function updateChatter(dt) {
   // the running cadence: after a few seconds of sprinting, now and then, one line at a time
   const sprinting = !player.isRex && !player.riding && Math.hypot(player.vel.x, player.vel.z) > 7;
   sprintT = sprinting ? sprintT + dt : 0;
-  if (cadence) {
-    if ((cadence.t -= dt) <= 0) { chickenSay(D.chicken.cadence[cadence.i++], true, 1.9); cadence.t = 1.9; if (cadence.i >= D.chicken.cadence.length) { cadence = null; cadenceCD = rand(45, 75); chatterT = rand(10, 16); } }
+  if (cadence) { // one big box with the whole verse; each line lights up on its beat, starting with the Foghorn Leghorn line
+    const L = D.chicken.cadence; cadence.t += dt; chickCD = 1.4;
+    const i = Math.min(L.length - 1, Math.floor(cadence.t / CADENCE_BEAT));
+    if (i !== cadence.i) { cadence.i = i; cadence.lines.forEach((el, k) => { el.className = k < i ? 'sung' : k === i ? 'now' : ''; }); }
+    if (cadence.t >= L.length * CADENCE_BEAT) { cadence = null; cadenceCD = rand(45, 75); chatterT = rand(10, 16); }
     return;
   }
-  if (!joke && sprintT > 2.5 && cadenceCD <= 0) { cadence = { i: 0, t: 0 }; return; }
+  if (!joke && sprintT > 2.5 && cadenceCD <= 0) { startCadence(); return; }
   if (joke || (chatterT -= dt) > 0) return;
   chatterT = rand(14, 24);
   const car = entities.find(e => e.type === 'car' && e.alive && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 12);
@@ -646,6 +656,7 @@ function updateDog(e, dt, pd) {
 
 // ---------- input ----------
 const keys = new Set(); let mouseFire = false, touchFire = false, actHeld = false, actConsumed = false, jumpQueued = false, started = false;
+const STICK_STEER = 2.0; // rad/s the camera follows the stick at full sideways push
 const stick = { x: 0, y: 0, id: null }; let lookId = null, lookX = 0, lookY = 0, dragLook = false;
 addEventListener('keydown', e => {
   if (!started || ending) return;
@@ -837,6 +848,10 @@ function updatePlayer(dt) {
   const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
   const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw);
   const mx = fx * iz + rx * ix, mz = fz * iz + rz * ix;
+  // phones: the left stick also swings the camera toward where you push, so the chicken runs into the screen
+  // (on desktop the mouse aims the camera; this only kicks in while the stick is held and you're not dragging to look)
+  if (stick.id != null && lookId == null && !firing && started && !standoff && !bust && il > 0.2 && iz > -0.35)
+    yaw = turnTo(yaw, Math.atan2(mx, mz), dt * STICK_STEER * Math.min(1, Math.abs(ix) * 1.6));
   const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.95;
   const speed = rex ? (sprint ? 15 : 10) : riding ? (sprint ? 16 : 11) : (sprint ? 8 : 5);
   const k = 1 - Math.exp(-dt * (standoff ? 1.6 : player.onGround ? 10 : 2.5)); // the standoff brakes slowly
@@ -1213,7 +1228,7 @@ function startBust(e) {
   e.state = 'busted';
   bust = { phase: 'turn', t: 0, total: 0, e, face: player.heading, laser: false, aim: center(e), sound: null, rex: player.isRex };
   try { bust.sound = sfx.lavaChicken(SV.soundClip); } catch (err) { console.error(err); }
-  if (joke) joke = null; if (cadence) cadence = null;
+  if (joke) joke = null; stopCadence();
   return true;
 }
 // little pixel sprites for smoke and fire, drawn once on tiny canvases (nearest-filtered to stay blocky)
@@ -1258,7 +1273,7 @@ function poofSteve(e) {
   burst(c, 34, [0x14a5a5, 0x3a3ab0, 0x4a2f1b, 0xc69a72, 0xffffff], { speed: 6, size: 0.22 });
   burst(c, 14, [0x9a948c, 0xbdb6ab, 0xeeeeee], { speed: 2, g: -2, life: 1.4, size: 0.5, spread: 0.6 });
   fxBurst(c, 10, 8, 0.6);
-  e.alive = false; e.remove = true; sfx.poof(); sfx.pop();
+  e.alive = false; e.remove = true; sfx.poof(); sfx.pop(); sfx.recordScratch(); // the music cuts out with a record scratch
 }
 // lasered by the T-Rex: every block goes charred brown (new materials, so other models keep theirs)
 function cookSteve(e) {
@@ -1272,7 +1287,7 @@ function eatSteve(e) {
   const c = center(e);
   burst(c, 18, [0x3a1d0c, 0x5a3418, 0x2a1408], { speed: 3, size: 0.16 });
   fxBurst(c, 6, 2, 0.4);
-  e.alive = false; e.remove = true; sfx.chomp();
+  e.alive = false; e.remove = true; sfx.chomp(); sfx.recordScratch();
 }
 function endBust() {
   if (!bust) return;
@@ -1409,7 +1424,7 @@ function resetGame() {
   for (const c of cobs) scene.remove(c.m); cobs.length = 0; cornQueue.length = 0;
   for (const L of loot) scene.remove(L.obj); loot.length = 0;
   for (const pp of poops) scene.remove(pp.obj); poops.length = 0; poopT = rand(...QUANTITIES.poop.every);
-  chatterT = rand(9, 15); chickCD = 0; cardHTML = ''; joke = null; cadence = null; sprintT = 0; cadenceCD = rand(20, 35);
+  chatterT = rand(9, 15); chickCD = 0; cardHTML = ''; joke = null; stopCadence(); sprintT = 0; cadenceCD = rand(20, 35);
   if (ending && ending.h) scene.remove(ending.h); ending = null;
   removeTrain(false); trainWait = TQ.firstDelay;
   if (standoff) endStandoff(); standoffCD = 0; bust = null; for (const r of rockets) scene.remove(r.m); rockets.length = 0;
@@ -1488,7 +1503,7 @@ window.__chicken = {
   get chatter() { return { joke: joke && joke.punch, cadence: cadence && cadence.i, chatterT, cadenceCD }; }, setChatter(t, c) { chatterT = t; if (c != null) cadenceCD = c; },
   get standoff() { return standoff ? { phase: standoff.phase, t: standoff.t, laser: standoff.laser } : null; }, get rockets() { return rockets.length; },
   get bust() { return bust ? { phase: bust.phase, t: bust.t, total: bust.total, laser: bust.laser, sound: bust.sound, rex: bust.rex } : null; },
-  get inputLocked() { return !!bust; }, get lavaLoaded() { return sfx.lavaLoaded; },
+  get inputLocked() { return !!bust; }, get lavaLoaded() { return sfx.lavaLoaded; }, get lavaPlaying() { return sfx.lavaPlaying; }, get yaw() { return yaw; },
   spawnSteve(dist = 20) { const a = rand(0, Math.PI * 2); return spawn('steve', new THREE.Vector3(clamp(player.pos.x + Math.sin(a) * dist, -100, 100), 0, clamp(player.pos.z + Math.cos(a) * dist, -100, 100))); },
   standOnTrack(x = 0) { player.pos.set(x, 0, TRK.z); player.vel.set(0, 0, 0); player.onGround = true; },
   spawnBlackCat() { if (countOf('blackcat') >= QUANTITIES.blackcat.max) return true; const e = spawn('blackcat', new THREE.Vector3(player.pos.x + Math.sin(yaw) * 6, 0, player.pos.z + Math.cos(yaw) * 6)); return !!e; },
