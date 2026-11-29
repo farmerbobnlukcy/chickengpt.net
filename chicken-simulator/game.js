@@ -230,6 +230,17 @@ const LOOPS = [
   [[2, -57], [2, 57], [-2, 57], [-2, -57]],
 ];
 let carN = 0;
+// the asphalt the cars may use (matches the road slabs drawn in the world section): ring road at +-60, 10 wide; cross streets, 8 wide
+const ROADS = [[-65, 65, 55, 65], [-65, 65, -65, -55], [55, 65, -65, 65], [-65, -55, -65, 65], [-60, 60, -4, 4], [-4, 4, -60, 60]]; // [minX, maxX, minZ, maxZ]
+const CAR_EDGE = 1.1; // keep the body this far inside the road edge
+function keepOnRoad(p) { // snap a car back onto the nearest bit of road, so it never cuts across the grass
+  let bx = p.x, bz = p.z, bd = Infinity;
+  for (const [x0, x1, z0, z1] of ROADS) {
+    const x = clamp(p.x, x0 + CAR_EDGE, x1 - CAR_EDGE), z = clamp(p.z, z0 + CAR_EDGE, z1 - CAR_EDGE), d = (x - p.x) ** 2 + (z - p.z) ** 2;
+    if (d < bd) { bd = d; bx = x; bz = z; } if (d === 0) break;
+  }
+  p.x = bx; p.z = bz;
+}
 function spawn(type, pos) {
   const c = CFG[type], obj = c.make(); obj.rotation.order = 'YXZ';
   const e = { type: c.base || type, kind: type, obj, pos: obj.position, r: c.r, hp: c.hp, h: obj.userData.height, alive: true, remove: false, state: 'ok', t: 0, st: 0,
@@ -529,11 +540,11 @@ function updateEntity(e, dt) {
     }
     case 'car': {
       const w = e.loop[e.wi]; if (Math.hypot(w[0] - e.pos.x, w[1] - e.pos.z) < 3) e.wi = (e.wi + 1) % 4;
-      const want = Math.atan2(w[0] - e.pos.x, w[1] - e.pos.z); e.heading = turnTo(e.heading, want, dt * 2.5);
-      let sp = e.speed;
+      const want = Math.atan2(w[0] - e.pos.x, w[1] - e.pos.z); e.heading = turnTo(e.heading, want, dt * 4);
+      let sp = e.speed * Math.max(0.3, Math.cos(angDiff(e.heading, want))); // brake into corners and U-turns
       const fx = Math.sin(e.heading), fz = Math.cos(e.heading);
       if (!player.isRex) { const ahead = -(pdx * fx + pdz * fz); if (ahead > 0 && ahead < 7 && Math.abs(pdx * fz - pdz * fx) < 1.6 && player.pos.y < 1.5) sp *= 0.25; }
-      e.pos.x += fx * sp * dt; e.pos.z += fz * sp * dt; s = sp;
+      e.pos.x += fx * sp * dt; e.pos.z += fz * sp * dt; s = sp; keepOnRoad(e.pos);
       e.obj.userData.parts.wheels.forEach(wh => wh.rotation.x += sp * dt * 2.5);
       if (pd < e.r + player.r + 0.3 && player.pos.y < 1.6) {
         if (player.isRex) kill(e, 'stomp');
@@ -897,6 +908,7 @@ const countOf = t => entities.filter(e => e.kind === t && !e.remove && (e.alive 
 function respawn(dt) {
   for (const t of SPAWNABLE) {
     const q = QUANTITIES[t]; if (!q.respawnDelay) continue;
+    if (t === 'blackcat' && !started) continue; // his 2-minute clock starts when you press Play
     spawnT[t] = (spawnT[t] ?? (q.firstDelay ?? Math.min(3, q.respawnDelay))) - dt; if (spawnT[t] > 0) continue;
     spawnT[t] = q.respawnDelay;
     if (t === 'blackcat' && ending) continue;
