@@ -447,3 +447,16 @@ export function makeSteve() {
   g.userData.height = 2.0;
   return g;
 }
+
+// A townie holding a chicken out in front of him at waist level, both arms forward.
+// The chicken rides in parts.held (a child group) until the scene sets it free.
+export function makeHolder() {
+  const g = makeHuman();
+  const P = g.userData.parts;
+  P.armL.rotation.x = P.armR.rotation.x = -1.05; // arms reach forward to the waist-high chicken
+  P.armL.rotation.z = -0.12; P.armR.rotation.z = 0.12;
+  const held = makeChicken(0xffffff); held.scale.setScalar(0.55); held.position.set(0, 0.6, 0.5); g.add(held);
+  P.held = held;
+  g.userData.parts = P;
+  return g;
+}

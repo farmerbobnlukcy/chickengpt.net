@@ -3,7 +3,7 @@
 //   QUANTITIES = how many of each: max on screen, starting count, spawn chance, respawn delay.
 // game.js reads both tables; nothing about counts or rarity is hard-coded there.
 // Every spoken line (chicken, humans, Lucky, TheHannah...) lives in dialogue.js, not here.
-import { makeChicken, makeDog, makeCat, makeHuman, makeCar, makeTrashCan, makeHannah, makeSaucer, makeCorn, makeTrack, makeTrainCar, makeLoot, makePoop, makeSteve } from './models.js';
+import { makeChicken, makeDog, makeCat, makeHuman, makeCar, makeTrashCan, makeHannah, makeSaucer, makeCorn, makeTrack, makeTrainCar, makeLoot, makePoop, makeSteve, makeHolder } from './models.js';
 
 const choose = a => a[Math.floor(Math.random() * a.length)];
 
@@ -96,6 +96,17 @@ export const ENTITIES = {
     chicken: { turnTime: 0.6, laserTime: 1.3 },                             // then poof + D.chicken.steveBust, rest of the 4 s
     rex: { turnTime: 0.5, laserTime: 1.0, walkTime: 0.9, eatTime: 0.6, reach: 2.4, camSide: 1.25 }, // cooked, walk up, eat + D.chicken.steveEat
   },
+  holder: {
+    name: 'Guy Holding a Chicken', type: 'holder',
+    look: 'A townie standing still, holding a white chicken out in front of him at waist level',
+    behavior: 'Shows up once per game. The moment you look at him (camera on him, nothing in the way), input locks: the chicken turns, says D.chicken.holderZap, lasers him and he goes up in smoke (no ash). The chicken he held drops free and wanders off, unharmed.',
+    make: makeHolder, r: 0.45, hp: Infinity, pts: 0,
+    lookRange: 26,       // how far away he can be when you look at him
+    lookCone: 0.2,       // radians either side of the camera's center that count as looking at him
+    sceneTime: 3.2,      // input is locked for this long
+    turnTime: 0.5, laserTime: 0.9, // then he goes up in smoke and the chicken is free
+    freedLife: 8,        // seconds the freed chicken wanders before it's gone
+  },
   car: {
     name: 'Car', type: 'vehicle',
     look: 'Boxy cartoon car in one of six colors',
@@ -156,6 +167,7 @@ export const QUANTITIES = {
                 refill: 4, refillDelay: 3 }, // when Lucky finds nobody: this many come back after this long
   pitchfork:  { max: 5,  start: 3,  spawnChance: 1,    respawnDelay: 12, spawnRange: [28, 50] }, // angry farmers
   steve:      { max: 1,  start: 0,  spawnChance: 1,    respawnDelay: 45, firstDelay: 15, spawnRange: [38, 55] }, // one at a time; first ~15 s in, then a roll every 45 s
+  holder:     { max: 1,  start: 0,  spawnChance: 1,    respawnDelay: null, firstDelay: 20, spawnRange: [16, 26] }, // once per game, never respawns (its own timer in game.js)
   car:        { max: 6,  start: 6,  spawnChance: 1,    respawnDelay: 2.5 },
   loot:       { max: 30, start: 0,  spawnChance: 1,    respawnDelay: null, life: 45, bonusChance: 0.25 }, // spawnChance = drop chance per defeated human; bonusChance = a 2nd item
   poop:       { max: 14, start: 0,  spawnChance: 1,    respawnDelay: null, every: [6, 11], life: 90, stepCooldown: 3 }, // auto-drop every 6-11 s of walking

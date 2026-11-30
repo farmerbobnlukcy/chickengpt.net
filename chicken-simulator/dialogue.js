@@ -80,6 +80,7 @@ export const DIALOGUE = {
     steveBust: "That's enough of that crap. Speaking of which, how many megatons of TNT is required to cause Yellowstone to erupt?",
     // the T-Rex version: he lasers Steve cooked, then eats him
     steveEat: "Tasty Steve, Really Tasty",
+    holderZap: "Die, you dirty chicken fucker!", // the guy holding a chicken: said the moment you look at him
     // swatted by Asriel the black cat
     swatted: ['HEY!', 'Okay, that cat is asking for it.', 'Did that cat just slap me?', 'I am going to laser that cat.'],
   },

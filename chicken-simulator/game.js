@@ -1,6 +1,6 @@
 // Chicken Simulator - a Lotion Studios LLC chaos sandbox prototype.
 import * as THREE from './vendor/three.module.min.js';
-import { makeRex, makeBuilding, makeTree, makeDustPile, mat } from './models.js';
+import { makeRex, makeBuilding, makeTree, makeDustPile, makeChicken, mat } from './models.js';
 import { ENTITIES, QUANTITIES, SPAWNABLE } from './entities.js';
 import { initAudio, toggleSound, sfx } from './sfx.js';
 import { DIALOGUE as D, line } from './dialogue.js'; // every spoken line lives in dialogue.js
@@ -222,7 +222,7 @@ let yaw = Math.PI / 4 + Math.PI, pitch = 0.25; yaw = Math.PI / 4;
 // ---------- entities ----------
 const entities = [];
 // CFG = one merged row per world entity, built from the ENTITIES + QUANTITIES tables in entities.js
-const CFG = Object.fromEntries(SPAWNABLE.map(t => [t, { ...ENTITIES[t], ...QUANTITIES[t] }]));
+const CFG = Object.fromEntries([...SPAWNABLE, 'holder'].map(t => [t, { ...ENTITIES[t], ...QUANTITIES[t] }]));
 const LOOPS = [
   [[62.5, -62.5], [62.5, 62.5], [-62.5, 62.5], [-62.5, -62.5]],
   [[57.5, 57.5], [57.5, -57.5], [-57.5, -57.5], [-57.5, 57.5]],
@@ -339,7 +339,7 @@ function updateChatter(dt) {
 }
 
 function kill(e, how) {
-  if (!e.alive || e.type === 'dog' || e.type === 'blackcat' || e.type === 'steve') return;
+  if (!e.alive || e.type === 'dog' || e.type === 'blackcat' || e.type === 'steve' || e.type === 'holder') return;
   e.alive = false; const c = center(e), up = c.clone().add(new THREE.Vector3(0, 1, 0));
   if (how === 'stomp' && e.type === 'human' && player.isRex) { // the T-Rex eats people: lift into the jaw, chomp (updateEntity 'eaten')
     e.state = 'eaten'; e.st = REX_EAT_TIME; e.from = e.pos.clone(); rexBite = REX_EAT_TIME; sfx.scream();
@@ -547,6 +547,12 @@ function updateEntity(e, dt) {
       e.t -= dt; if (!e.wob || e.t <= 0) { e.wob = { x: rand(-7, 7), z: rand(-7, 7) }; e.t = rand(2, 4); }
       const w = pd < 10 ? 0 : 1;
       s = steer(e, player.pos.x + e.wob.x * w, player.pos.z + e.wob.z * w, c.speed, dt); break;
+    }
+    case 'holder': { // stands still holding the chicken, turning to keep an eye on you; shakes while lasered
+      e.heading = turnTo(e.heading, Math.atan2(-pdx, -pdz), dt * (e.state === 'busted' ? 6 : 1.5)); e.obj.rotation.y = e.heading;
+      e.obj.rotation.z = e.state === 'busted' && bust && bust.laser ? Math.sin(simT * 55) * 0.09 : 0;
+      if (!player.isRex && pd < e.r + player.r && pd > 0.001 && player.pos.y < e.h + 0.2) pushPlayer(e, pd, pdx, pdz);
+      return;
     }
     case 'car': {
       const w = e.loop[e.wi]; if (Math.hypot(w[0] - e.pos.x, w[1] - e.pos.z) < 3) e.wi = (e.wi + 1) % 4;
@@ -841,7 +847,7 @@ function updateLaser(dt) {
   if (res.e) {
     const e = res.e;
     if (e.type === 'blackcat') { triggerHannah(e); return; }
-    if (e.type === 'steve') { startBust(e); return; } // lasering him from afar starts the same scene
+    if (e.type === 'steve' || e.type === 'holder') { startBust(e); return; } // lasering him from afar starts the same scene
     if (e.type === 'dog') { if (e.state !== 'stunned') { e.state = 'stunned'; e.st = 1.2; sfx.bark(); popup(line(D.dog.yelp), center(e).add(new THREE.Vector3(0, 1, 0)), 'red'); } }
     else { e.hp -= dt * (player.isRex ? 3 : 1); if (e.type === 'car' && Math.random() < 0.3) burst(res.point, 1, 0x555555, { g: -2, life: 1.5, size: 0.3, speed: 1 }); if (e.hp <= 0) kill(e, 'laser'); }
   }
@@ -1239,8 +1245,10 @@ let bust = null;
 function startBust(e) {
   if (bust || !started || ending || standoff || !e || !e.alive || e.state === 'busted') return false;
   e.state = 'busted';
-  bust = { phase: 'turn', t: 0, total: 0, e, face: player.heading, laser: false, aim: center(e), sound: null, rex: player.isRex };
-  try { bust.sound = sfx.lavaChicken(SV.soundClip); } catch (err) { console.error(err); }
+  const hold = e.type === 'holder';
+  bust = { phase: 'turn', t: 0, total: 0, e, face: player.heading, laser: false, aim: center(e), sound: null, rex: player.isRex, hold };
+  if (hold) { holderFired = true; bust.rex = false; bust.bubble = steveLine(D.chicken.holderZap, HV.sceneTime); sfx.cluck(); } // no T-Rex eating here: lasers either way
+  else try { bust.sound = sfx.lavaChicken(SV.soundClip); } catch (err) { console.error(err); }
   if (joke) joke = null; stopCadence();
   return true;
 }
@@ -1305,22 +1313,23 @@ function eatSteve(e) {
 function endBust() {
   if (!bust) return;
   const B = bust; bust = null;
-  try { if (B.e && B.e.state === 'busted' && !B.e.remove) poofSteve(B.e); } catch (err) { console.error(err); }
+  try { if (B.e && B.e.state === 'busted' && !B.e.remove) (B.hold ? smokeHolder : poofSteve)(B.e); } catch (err) { console.error(err); }
   jumpQueued = false; chatterT = Math.max(chatterT, 8);
 }
 function steveLine(text, life) { chickCD = 1.4; return popup(text, null, 'say chick long', life, { v: player.pos, dy: player.isRex ? 6.5 : 1.9 }); } // wraps on narrow screens
 function updateSteve(dt) {
   try {
-    updateFx(dt);
+    updateFx(dt); updateHolder(dt);
     if (!bust) {
       if (!started || ending || standoff) return;
       for (const e of entities) if (e.kind === 'steve' && e.alive && e.state === 'ok' && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < SV.triggerRange) { startBust(e); break; }
+      if (!bust) for (const e of entities) if (e.kind === 'holder' && e.alive && e.state === 'ok' && lookingAt(e)) { startBust(e); break; }
       if (!bust) return;
     }
     const B = bust, e = B.e; B.t += dt; B.total += dt;
-    if (ending || B.total >= SV.sceneTime) { endBust(); return; }
+    if (ending || B.total >= (B.hold ? HV.sceneTime : SV.sceneTime)) { endBust(); return; }
     if (B.rex && !player.isRex) B.rex = false; // T-Rex ran out some other way: finish as the chicken
-    const T = B.rex ? SV.rex : SV.chicken;
+    const T = B.hold ? HV : B.rex ? SV.rex : SV.chicken;
     if (e && !e.remove) { B.face = Math.atan2(e.pos.x - player.pos.x, e.pos.z - player.pos.z); if (B.phase !== 'eat') { B.aim.copy(center(e)); B.aim.y += 0.45; } }
     yaw = turnTo(yaw, B.face + (B.rex ? SV.rex.camSide : 0), dt * 2.5); // the camera swings around behind him (side-on for the T-Rex, so its body doesn't hide him)
     if (B.phase === 'turn') {
@@ -1331,6 +1340,7 @@ function updateSteve(dt) {
       if (B.t > T.laserTime) {
         B.laser = false; B.t = 0; shake = Math.max(shake, 0.4);
         if (B.rex) { cookSteve(e); B.phase = 'walk'; B.from = player.pos.clone(); }
+        else if (B.hold) { smokeHolder(e); B.phase = 'after'; }
         else { poofSteve(e); B.phase = 'after'; B.bubble = steveLine(D.chicken.steveBust, 4.5); }
       }
     } else if (B.phase === 'walk') { // the T-Rex stomps up to him, whatever the distance, in walkTime
@@ -1351,6 +1361,53 @@ function updateSteve(dt) {
     }
   } catch (err) { stats.errors++; console.error(err); endBust(); }
 }
+
+// ---------- The guy holding a chicken: once per game, look at him and the chicken handles it ----------
+// He shows up HQ.firstDelay seconds in, HQ.spawnRange away, and stands there. Look at him (camera on him, within
+// HV.lookRange, no building in the way) and the Steve scene machinery runs: input locks, the chicken says
+// D.chicken.holderZap, lasers him, he goes up in smoke (smoke only, no ash pile). The chicken he held drops free
+// and wanders off; it isn't an entity, so nothing can hurt it. holderFired / holderSpawned reset on a new game.
+const HV = ENTITIES.holder, HQ = QUANTITIES.holder;
+let holderT = HQ.firstDelay, holderSpawned = false, holderFired = false, freed = null;
+function lookingAt(e) {
+  const c = center(e); camera.getWorldPosition(ray.origin);
+  const dx = c.x - player.pos.x, dz = c.z - player.pos.z, d = Math.hypot(dx, dz);
+  if (d > HV.lookRange || Math.abs(angDiff(yaw, Math.atan2(dx, dz))) > HV.lookCone) return false;
+  ray.direction.copy(c).sub(ray.origin); const len = ray.direction.length(); ray.direction.normalize();
+  for (const w of walls) { const t = rayBox(w); if (t !== null && t > 0.3 && t < len) return false; } // a building's in the way
+  return true;
+}
+function smokeHolder(e) {
+  if (!e || e.remove) return;
+  const c = center(e), held = e.obj.userData.parts.held;
+  const at = held.getWorldPosition(new THREE.Vector3());
+  // up in smoke: a column of grey puffs rising and spreading, no fire, no debris, no ash pile
+  for (let i = 0; i < 18; i++) fxSprite('smoke', c.clone().add(new THREE.Vector3(rand(-0.5, 0.5), rand(-0.9, 0.9), rand(-0.5, 0.5))), { size: rand(0.7, 1.2), speed: 0.9, up: rand(1.2, 2.4), life: rand(1.4, 2.2) });
+  burst(c, 12, [0x9a948c, 0xbdb6ab, 0xeeeeee], { speed: 1.6, g: -2, life: 1.6, size: 0.45, spread: 0.6 });
+  e.obj.remove(held); e.alive = false; e.remove = true; sfx.poof();
+  // the chicken drops free, full size, then wanders off
+  const ch = makeChicken(0xffffff); ch.rotation.order = 'YXZ'; ch.scale.setScalar(0.55); ch.position.copy(at); ch.rotation.y = e.heading; scene.add(ch);
+  if (freed) scene.remove(freed.obj);
+  freed = { obj: ch, vy: 2.5, t: 0, ph: 0, heading: e.heading + Math.PI + rand(-0.8, 0.8), said: false };
+}
+function updateHolder(dt) {
+  if (freed) {
+    const F = freed, o = F.obj, P = o.userData.parts; F.t += dt;
+    o.scale.setScalar(Math.min(1, 0.55 + F.t * 0.9));
+    if (o.position.y > 0 || F.vy > 0) { F.vy -= 14 * dt; o.position.y = Math.max(0, o.position.y + F.vy * dt); P.wingL.rotation.z = -Math.abs(Math.sin(F.t * 30)); P.wingR.rotation.z = -P.wingL.rotation.z; }
+    else if (F.t > 0.9) { // waddle away
+      if (!F.said) { F.said = true; sfx.cluck(); }
+      o.position.x += Math.sin(F.heading) * 2.4 * dt; o.position.z += Math.cos(F.heading) * 2.4 * dt; collide(o.position, 0.4, 0);
+      F.ph += dt * 12; P.legL.rotation.x = Math.sin(F.ph) * 0.6; P.legR.rotation.x = -P.legL.rotation.x; P.wingL.rotation.z = P.wingR.rotation.z = 0;
+      o.rotation.y = F.heading;
+    }
+    if (F.t > HV.freedLife) { scene.remove(o); freed = null; }
+  }
+  if (holderSpawned || !started || ending) return;
+  holderT -= dt;
+  if (holderT <= 0) { holderSpawned = true; const e = spawn('holder'); e.heading = Math.atan2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); e.obj.rotation.y = e.heading; }
+}
+function resetHolder() { holderT = HQ.firstDelay; holderSpawned = holderFired = false; if (freed) scene.remove(freed.obj); freed = null; }
 
 // ---------- TheHannah: laser Asriel and it's game over ----------
 // phases: enter (walks up) -> confront (says D.hannah.arrive) -> grab (GAME OVER, says D.hannah.gameOver)
@@ -1441,7 +1498,7 @@ function resetGame() {
   chatterT = rand(9, 15); chickCD = 0; cardHTML = ''; joke = null; stopCadence(); sprintT = 0; cadenceCD = rand(20, 35);
   if (ending && ending.h) scene.remove(ending.h); ending = null;
   removeTrain(false); trainWait = TQ.firstDelay;
-  if (standoff) endStandoff(); standoffCD = 0; bust = null; for (const r of rockets) scene.remove(r.m); rockets.length = 0;
+  if (standoff) endStandoff(); standoffCD = 0; bust = null; resetHolder(); for (const r of rockets) scene.remove(r.m); rockets.length = 0;
   for (const k of Object.keys(stats)) if (k !== 'errors') stats[k] = 0;
   allDone = false; objHTML = '';
   Object.assign(player, { isRex: false, rexT: 0, r: 0.45, riding: null, knockCD: 0, onGround: true, flaps: 0, heading: Math.PI / 4 });
@@ -1516,7 +1573,10 @@ window.__chicken = {
   spawnTrain: d => spawnTrain(d), get trainState() { return train ? { state: train.state, x: train.x, dir: train.dir, t: train.t } : null; },
   get chatter() { return { joke: joke && joke.punch, cadence: cadence && cadence.i, chatterT, cadenceCD }; }, setChatter(t, c) { chatterT = t; if (c != null) cadenceCD = c; },
   get standoff() { return standoff ? { phase: standoff.phase, t: standoff.t, laser: standoff.laser } : null; }, get rockets() { return rockets.length; },
-  get bust() { return bust ? { phase: bust.phase, t: bust.t, total: bust.total, laser: bust.laser, sound: bust.sound, rex: bust.rex } : null; },
+  get bust() { return bust ? { phase: bust.phase, t: bust.t, total: bust.total, laser: bust.laser, sound: bust.sound, rex: bust.rex, hold: !!bust.hold } : null; },
+  get holder() { const e = entities.find(x => x.kind === 'holder'); return { spawned: holderSpawned, fired: holderFired, timer: holderT, alive: !!(e && e.alive), state: e ? e.state : null, freed: freed ? { t: freed.t, y: freed.obj.position.y, x: freed.obj.position.x, z: freed.obj.position.z } : null }; },
+  spawnHolder(dist = 12, ang = null) { holderSpawned = true; const a = ang ?? yaw; const e = spawn('holder', new THREE.Vector3(player.pos.x + Math.sin(a) * dist, 0, player.pos.z + Math.cos(a) * dist)); e.heading = a + Math.PI; e.obj.rotation.y = e.heading; return true; },
+  setYaw(v) { yaw = v; },
   get inputLocked() { return !!bust; }, get lavaLoaded() { return sfx.lavaLoaded; }, get lavaPlaying() { return sfx.lavaPlaying; }, get clipsLoaded() { return sfx.clipsLoaded; }, get yaw() { return yaw; }, get laser() { return { heat: laserHeat, overheat: overheatT, firing }; },
   spawnSteve(dist = 20) { const a = rand(0, Math.PI * 2); return spawn('steve', new THREE.Vector3(clamp(player.pos.x + Math.sin(a) * dist, -100, 100), 0, clamp(player.pos.z + Math.cos(a) * dist, -100, 100))); },
   standOnTrack(x = 0) { player.pos.set(x, 0, TRK.z); player.vel.set(0, 0, 0); player.onGround = true; },
