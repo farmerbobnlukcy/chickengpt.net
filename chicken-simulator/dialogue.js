@@ -81,6 +81,18 @@ export const DIALOGUE = {
     // the T-Rex version: he lasers Steve cooked, then eats him
     steveEat: "Tasty Steve, Really Tasty",
     holderZap: "Die, you dirty chicken fucker!", // the guy holding a chicken: said the moment you look at him
+    // he lasers or stomps a Holstein cow: BOTH lines, in this order
+    cowZap: ['Yeah, take that Chick Fil A!', "Here's for telling the world to eat more chicken!"],
+    // hit by Farmer Bob's thrown pitchfork
+    forkHit: ['OW! That was my good wing!', 'Bob, you absolute lunatic!', 'Did he just THROW a pitchfork?!', 'Feathers! My feathers!'],
+    // frozen by Lucky's stop-motion ray
+    frozen: ['Can\'t... move...', 'Why do I feel like claymation?', 'LUCKY!'],
+    // shot Lucky's saucer down
+    luckyDown: ['Sorry, little guy. Chicken business.', 'Should have stayed in Roswell.'],
+    // he wrecks a building
+    wrecked: ['Urban renewal!', 'Zoning permit: DENIED.', 'Oops. Was that load-bearing?'],
+    // Steve shows up and the song starts
+    steveSong: ['Oh no. Not THIS song.', 'Steve. Buddy. Turn it OFF.'],
     // swatted by Asriel the black cat
     swatted: ['HEY!', 'Okay, that cat is asking for it.', 'Did that cat just slap me?', 'I am going to laser that cat.'],
   },
@@ -98,6 +110,8 @@ export const DIALOGUE = {
     poopStep: ['Ew! Ew! EW!', 'Not my good shoes!', 'Why is it WARM?!', 'Oh, come ON!'],
     // being tractor-beamed by Lucky
     abducted: 'Beam me up!',
+    // pecked by the chicken army
+    pecked: ['Ow! Little ones!', 'There are MORE of them!', 'Get it off me!'],
   },
 
   // ---- Humans who grabbed a pitchfork ----
@@ -110,7 +124,25 @@ export const DIALOGUE = {
   // ---- Other critters ----
   rivalChicken: { idle: ['Bawk?', 'Bawk bawk.', 'Who are YOU?'] },
   cat: { flee: ['Hiss!', 'MREOW!'], launched: 'MEOW!!' },
-  dog: { trained: 'DOG OF WAR!', attack: "SIC 'EM!", yelp: 'YELP!' },
+  dog: { trained: 'HYPNOTIZED! DOG OF WAR!', attack: "SIC 'EM!", yelp: 'YELP!' },
+
+  // ---- Farmer Bob (armed, throws pitchforks) ----
+  bob: {
+    chase: ['Git off my land, ya feathered menace!', 'I got a fork with your name on it!', 'This hat keeps the aliens OUT of my head!', 'Hold still, bird!'],
+    toss: ['Catch!', 'Incoming!', 'Hyah!'],
+    frozen: ['Haha! Lucky froze ya!', 'Now hold STILL, bird!'],
+    hit: ['Bullseye!', 'Ha! Got ya!'],
+    down: ['Aw, consarn it!', 'My hat!', "I'll be back, bird!"],
+  },
+
+  // ---- The chicken army (small AI chickens) ----
+  minion: { attack: ["CHICKEN'S REVENGE!", 'Bawk! Carnage!', 'For the coop!', 'Peck peck PECK!'] },
+
+  // ---- Blocky Steve ----
+  steve: {
+    // the rotisserie chicken that comes out of his furnace when the song ends first
+    lavaOver: "Well, you've been converted to lava chicken. Game over.",
+  },
   blackcat: { idle: ['mrrp.', '...', 'purrrr.'], lasered: 'Mrrrow?!',
     // he stalks the chicken and tries to get himself lasered
     taunt: ['Nice feathers. Did they come with the bucket?', 'Go on. Zap me. I dare you.', 'You look like a nugget with ambition.',
@@ -120,9 +152,15 @@ export const DIALOGUE = {
 
   // ---- Lucky, the little green alien ----
   lucky: {
+    // the choice the chicken gets near a human; YES calls Lucky to pull that human out
+    mercyAsk: 'Do you feel sorry for this human?',
+    mercyYes: ['Lucky: On my way!', 'Lucky: Hang on, buddy!'],
+    rescue: ['Lucky: Out of the way, chicken! Civilian coming through!', 'Lucky: Nobody gets roasted on my watch!'],
+    ray: ['Lucky: Stop-motion ray! Freeze!', 'Lucky: Hold still a sec!', 'Lucky: Zzzap! You\'re a claymation now.'],
+    shotDown: ["Lucky: Mayday! I'm unarmed!", 'Lucky: You shot a RESCUE SHIP?!'],
     noHumans: "Lucky: Nobody left to beam up! Hang on, I'll go find more...",
     ranOff: 'Lucky: Huh. They all ran off!',
-    thanks: ['Lucky: Thanks, chicken!', 'Lucky: Another one for the collection!', 'Lucky: Ooh, this one has a sandwich!'],
+    thanks: ['Lucky: Got one out!', 'Lucky: You\'re safe now, buddy.', 'Lucky: Ooh, this one has a sandwich!'],
   },
 
   // ---- Corn Cannon Airstrike blast words ----

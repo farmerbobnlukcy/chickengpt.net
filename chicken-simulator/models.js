@@ -97,7 +97,13 @@ export function makeDog(color = 0x9b6a3c) {
   for (const [x, z] of [[0.18, 0.4], [-0.18, 0.4], [0.18, -0.4], [-0.18, -0.4]]) {
     const l = pivot(x, 0.5, z, g); part('cyl', color, 0.07, 0.5, 0.07, 0, -0.25, 0, l); legs.push(l);
   }
-  g.userData.parts = { head, tail, legs, collar };
+  // hypnotized: purple spiral eyes and a spinning swirl over the head (shown when the chicken hypnotizes him)
+  const hypno = pivot(0, 0, 0, head); hypno.visible = false;
+  for (const x of [0.12, -0.12]) part('sph', mat(0xc04dff, { emissive: 0x9b30ff }), 0.075, 0.08, 0.05, x, 0.08, 0.25, hypno);
+  const swirl = pivot(0, 0.62, 0, hypno);
+  for (let i = 0; i < 3; i++) { const r = part('cyl', mat(i % 2 ? 0xffffff : 0xb03cff, { emissive: i % 2 ? 0x555555 : 0x6a1aa8 }), 0.34 - i * 0.1, 0.03, 0.34 - i * 0.1, 0, i * 0.012, 0, swirl); }
+  part('box', mat(0x111111), 0.5, 0.035, 0.06, 0, 0.04, 0, swirl);
+  g.userData.parts = { head, tail, legs, collar, hypno, swirl };
   g.userData.height = 1.25;
   return g;
 }
@@ -460,3 +466,232 @@ export function makeHolder() {
   g.userData.parts = P;
   return g;
 }
+
+// ---------- textures drawn once on tiny canvases ----------
+function canvasTex(w, h, draw, rep = [1, 1]) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]);
+  t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; return t;
+}
+let _carbon = null, _plaid = null, _cobble = null, _holstein = null;
+const carbonTex = () => _carbon || (_carbon = canvasTex(16, 16, (x) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { x.fillStyle = ((i >> 2) + (j >> 2)) % 2 ? (j % 4 < 2 ? '#2b2f36' : '#1c1f24') : (i % 4 < 2 ? '#30353d' : '#16181c'); x.fillRect(i, j, 1, 1); } }, [3, 3]));
+const plaidTex = () => _plaid || (_plaid = canvasTex(16, 16, (x) => { x.fillStyle = '#e08a2a'; x.fillRect(0, 0, 16, 16); x.fillStyle = '#23305a'; x.fillRect(0, 5, 16, 4); x.fillRect(5, 0, 4, 16); x.fillStyle = '#7a3c12'; x.fillRect(0, 12, 16, 1); x.fillRect(12, 0, 1, 16); }, [2, 2]));
+const cobbleTex = () => _cobble || (_cobble = canvasTex(16, 16, (x) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { const v = 95 + ((i * 7 + j * 13) % 5) * 14 + (((i >> 2) + (j >> 2)) % 2) * 10; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i, j, 1, 1); } x.fillStyle = '#3d3d3d'; for (let k = 0; k < 16; k += 4) { x.fillRect(0, k, 16, 1); x.fillRect(k + ((k >> 2) % 2) * 2, 0, 1, 16); } }));
+const holsteinTex = () => _holstein || (_holstein = canvasTex(32, 32, (x) => { x.fillStyle = '#f4f4f0'; x.fillRect(0, 0, 32, 32); x.fillStyle = '#141414';
+  for (const [cx, cy, r] of [[7, 8, 6], [22, 5, 4], [25, 20, 7], [9, 25, 5], [16, 15, 3]]) { x.beginPath(); x.ellipse(cx, cy, r, r * 0.75, 0.6, 0, Math.PI * 2); x.fill(); } }));
+
+// The player: still mostly a white chicken, but a cyborg: one big glowing laser eye (left), one biomechanical
+// leg (right) and one carbon-fiber wing (right). parts.laserEye is the eye the laser comes from.
+export function makeCyborgChicken() {
+  const g = makeChicken(0xffffff), P = g.userData.parts;
+  const lens = mat(0xff2a1a, { emissive: 0xaa0000 }), steel = mat(0x8c96a3), dark = mat(0x3a4049);
+  P.eyeL.material = lens; P.eyeL.scale.set(0.085, 0.085, 0.06); P.eyeL.position.x = 0.14;  // the laser eye, bigger
+  const ring = part('cyl', steel, 0.1, 0.04, 0.1, 0.14, 0.13, 0.215, P.head); ring.rotation.x = Math.PI / 2;  // metal socket
+  part('box', dark, 0.03, 0.12, 0.03, 0.22, 0.13, 0.12, P.head);                                             // a cable to the back
+  // biomechanical right leg: swap the orange leg for steel struts, a piston and a knee joint
+  P.legR.clear();
+  part('cyl', steel, 0.05, 0.2, 0.05, 0, -0.1, 0, P.legR);
+  part('sph', dark, 0.07, 0.07, 0.07, 0, -0.2, 0, P.legR);
+  part('cyl', steel, 0.035, 0.18, 0.035, 0, -0.29, 0.01, P.legR);
+  part('cyl', mat(0xff2a1a, { emissive: 0x660000 }), 0.02, 0.1, 0.02, 0.045, -0.25, 0, P.legR);             // glowing piston line
+  part('box', dark, 0.17, 0.04, 0.22, 0, -0.38, 0.05, P.legR);
+  // carbon-fiber right wing
+  P.wingR.clear();
+  part('sph', new THREE.MeshLambertMaterial({ color: 0xffffff, map: carbonTex() }), 0.08, 0.26, 0.38, -0.02, -0.16, 0, P.wingR);
+  part('box', steel, 0.1, 0.03, 0.34, -0.02, 0.06, 0, P.wingR);
+  P.laserEye = P.eyeL;
+  return g;
+}
+
+// Farmer Bob (from the owner's Farmer Bob art): an older farmer with grey hair, a tinfoil cowboy hat,
+// an orange-and-navy plaid flannel, blue denim overalls and a tan work jacket. Throws pitchforks.
+export function makeFarmerBob() {
+  const g = new THREE.Group();
+  const skin = 0xe0a983, denim = 0x3f6da8, jacket = 0xa8703a, foil = mat(0xd8dde3, { emissive: 0x2a2e33 });
+  const legL = pivot(0.14, 0.85, 0, g), legR = pivot(-0.14, 0.85, 0, g);
+  for (const l of [legL, legR]) { part('box', denim, 0.24, 0.85, 0.26, 0, -0.42, 0, l); part('box', 0x4a2c14, 0.26, 0.12, 0.36, 0, -0.85, 0.05, l); }
+  part('box', new THREE.MeshLambertMaterial({ color: 0xffffff, map: plaidTex() }), 0.56, 0.66, 0.31, 0, 1.18, 0, g); // flannel
+  part('box', denim, 0.58, 0.36, 0.33, 0, 0.98, 0, g);                       // overall bib + waist
+  part('box', denim, 0.32, 0.24, 0.02, 0, 1.24, 0.165, g);                    // bib front
+  for (const x of [0.17, -0.17]) part('box', denim, 0.06, 0.4, 0.02, x, 1.36, 0.165, g); // straps
+  part('box', jacket, 0.62, 0.62, 0.2, 0, 1.2, -0.08, g);                     // jacket back
+  const head = pivot(0, 1.7, 0, g);
+  part('sph', skin, 0.21, 0.24, 0.21, 0, 0, 0, head);
+  part('box', 0xbfbfbf, 0.43, 0.1, 0.3, 0, 0.1, -0.08, head);                 // grey hair
+  for (const x of [0.07, -0.07]) part('sph', 0x111111, 0.03, 0.035, 0.02, x, 0.03, 0.2, head);
+  part('box', 0xd9d9d9, 0.18, 0.025, 0.02, 0, 0.09, 0.2, head);                // bushy grey brows
+  const mouth = part('sph', 0x7a2020, 0.05, 0.02, 0.02, 0, -0.1, 0.2, head);
+  // the tinfoil cowboy hat: wide crinkled brim, tall dented crown, leather band
+  part('cyl', foil, 0.46, 0.035, 0.42, 0, 0.2, 0, head).rotation.z = 0.06;
+  part('cyl', foil, 0.24, 0.22, 0.22, 0, 0.34, 0, head);
+  part('box', foil, 0.2, 0.06, 0.24, 0, 0.45, 0, head);
+  part('cyl', 0x8a5a2a, 0.245, 0.04, 0.225, 0, 0.26, 0, head);
+  const armL = pivot(0.38, 1.45, 0, g), armR = pivot(-0.38, 1.45, 0, g);
+  for (const a of [armL, armR]) { part('box', jacket, 0.17, 0.55, 0.17, 0, -0.27, 0, a); part('box', skin, 0.12, 0.1, 0.12, 0, -0.58, 0, a); }
+  const fork = pivot(0, -0.58, 0, armR); // the pitchfork he throws (hidden while one is in the air)
+  part('cyl', 0x8b5a2b, 0.035, 1.6, 0.035, 0, -0.2, 0, fork);
+  part('box', 0x9aa3ab, 0.32, 0.04, 0.05, 0, -1.0, 0, fork);
+  for (const x of [-0.14, 0, 0.14]) part('cone', 0x9aa3ab, 0.025, 0.32, 0.025, x, -1.17, 0, fork).rotation.x = Math.PI;
+  g.userData.parts = { head, legL, legR, armL, armR, mouth, fork };
+  g.userData.height = 2.05;
+  return g;
+}
+// a thrown pitchfork, points along +Z
+export function makeThrownFork() {
+  const g = new THREE.Group();
+  part('cyl', 0x8b5a2b, 0.04, 1.6, 0.04, 0, 0, 0, g).rotation.x = Math.PI / 2;
+  part('box', 0x9aa3ab, 0.34, 0.05, 0.05, 0, 0, 0.8, g);
+  for (const x of [-0.14, 0, 0.14]) { const t = part('cone', 0x9aa3ab, 0.03, 0.34, 0.03, x, 0, 0.98, g); t.rotation.x = Math.PI / 2; }
+  return g;
+}
+
+// black-and-white Holstein dairy cow
+export function makeCow() {
+  const g = new THREE.Group(), hide = new THREE.MeshLambertMaterial({ color: 0xffffff, map: holsteinTex() });
+  part('box', hide, 0.9, 0.8, 1.7, 0, 1.15, 0, g);
+  const head = pivot(0, 1.45, 0.95, g);
+  part('box', hide, 0.5, 0.5, 0.55, 0, 0, 0, head);
+  part('box', 0xf2a7b0, 0.42, 0.26, 0.2, 0, -0.14, 0.33, head);                 // pink muzzle
+  for (const x of [0.07, -0.07]) part('sph', 0x5a2a30, 0.03, 0.03, 0.02, x, -0.12, 0.44, head);
+  for (const x of [0.13, -0.13]) part('sph', 0x111111, 0.04, 0.05, 0.03, x, 0.1, 0.28, head);
+  for (const x of [0.3, -0.3]) part('box', 0x141414, 0.2, 0.08, 0.14, x, 0.12, -0.05, head);   // ears
+  for (const x of [0.16, -0.16]) part('cone', 0xe8e0c8, 0.04, 0.14, 0.04, x, 0.31, -0.06, head);
+  part('sph', 0xf2a7b0, 0.2, 0.12, 0.2, 0, 0.72, -0.3, g);                        // udder
+  const tail = pivot(0, 1.45, -0.86, g); part('cyl', 0x141414, 0.03, 0.8, 0.03, 0, -0.4, 0, tail);
+  const legs = [];
+  for (const [x, z] of [[0.3, 0.6], [-0.3, 0.6], [0.3, -0.6], [-0.3, -0.6]]) { const l = pivot(x, 0.78, z, g); part('box', 0xf4f4f0, 0.16, 0.7, 0.16, 0, -0.35, 0, l); part('box', 0x222222, 0.17, 0.1, 0.17, 0, -0.73, 0, l); legs.push(l); }
+  g.userData.parts = { head, tail, legs };
+  g.userData.height = 1.8;
+  return g;
+}
+
+// one of the chicken army: a small white chicken in a red headband with tiny red laser-glow eyes
+export function makeMinion() {
+  const g = makeChicken(0xffffff), P = g.userData.parts;
+  P.eyeL.material = P.eyeR.material = mat(0xff2a1a, { emissive: 0x880000 });
+  part('box', 0xd62020, 0.5, 0.07, 0.5, 0, 0.2, 0, P.head);
+  part('box', 0xd62020, 0.06, 0.18, 0.04, 0, 0.12, -0.28, P.head).rotation.x = 0.5;
+  g.scale.setScalar(0.55); g.userData.height = 0.8;
+  return g;
+}
+
+// Steve's furnace (blocky stone box with a lava-lit mouth) and the rotisserie chicken that comes out of it
+export function makeFurnace() {
+  const g = new THREE.Group();
+  const stone = new THREE.MeshLambertMaterial({ color: 0xffffff, map: cobbleTex() });
+  part('box', stone, 1.6, 1.6, 1.6, 0, 0.8, 0, g);
+  part('box', 0x1a1a1a, 0.9, 0.55, 0.05, 0, 0.55, 0.81, g);
+  const lava = part('box', mat(0xff6a00, { emissive: 0xff3a00 }), 0.8, 0.22, 0.05, 0, 0.4, 0.83, g);
+  part('box', 0x2a2a2a, 1.0, 0.08, 0.06, 0, 1.15, 0.81, g);
+  g.userData.parts = { lava }; g.userData.height = 1.6;
+  return g;
+}
+export function makeRotisserie() {
+  const g = new THREE.Group();
+  part('cyl', 0x9aa3ab, 0.035, 1.4, 0.035, 0, 0.75, 0, g).rotation.z = Math.PI / 2;
+  for (const x of [0.62, -0.62]) { part('box', 0x555555, 0.05, 0.75, 0.05, x, 0.37, 0.18, g).rotation.x = 0.3; part('box', 0x555555, 0.05, 0.75, 0.05, x, 0.37, -0.18, g).rotation.x = -0.3; }
+  const bird = pivot(0, 0.75, 0, g);
+  part('sph', 0x9c5a1e, 0.34, 0.27, 0.42, 0, 0, 0, bird);
+  for (const x of [0.2, -0.2]) part('sph', 0x7a4012, 0.09, 0.09, 0.22, x, -0.08, 0.38, bird);
+  part('sph', 0xb87333, 0.2, 0.08, 0.3, 0, 0.21, 0, bird);
+  g.userData.parts = { bird }; g.userData.height = 1.2;
+  return g;
+}
+
+// ---------- Glen Rose square ----------
+const LIME = 0xd9c79c, LIME_DK = 0xbfa97a;
+function archTex(cols, rows, wall = '#d9c79c') {
+  return canvasTex(16 * cols, 16 * rows, (x, w, h) => { x.fillStyle = wall; x.fillRect(0, 0, w, h); x.fillStyle = '#3c4a5c';
+    for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) { x.fillRect(5 + k * 16, 5 + r * 16, 6, 8); x.fillRect(6 + k * 16, 4 + r * 16, 4, 1); } });
+}
+// Somervell County Courthouse (1893): two-story rough limestone, Romanesque, faces east (+X), square
+// clock tower in the middle with a steep roof. w along Z (front), d along X (depth).
+export function makeCourthouse(w = 16, d = 11, h = 8) {
+  const g = new THREE.Group();
+  const wall = new THREE.MeshLambertMaterial({ color: 0xffffff, map: archTex(Math.round(w / 2), 2) });
+  const wall2 = new THREE.MeshLambertMaterial({ color: 0xffffff, map: archTex(Math.round(d / 2), 2) });
+  const roof = mat(0x5a5f66);
+  const body = new THREE.Mesh(G.box, [wall, wall, roof, roof, wall2, wall2]); body.scale.set(d, h, w); body.position.y = h / 2; g.add(body);
+  part('box', LIME_DK, d + 0.5, 0.5, w + 0.5, 0, h + 0.25, 0, g);
+  // the east entrance: an arched porch
+  part('box', LIME_DK, 1.2, 3.2, 4, d / 2 + 0.6, 1.6, 0, g);
+  part('box', 0x3a2a1c, 0.1, 2.2, 1.6, d / 2 + 1.22, 1.1, 0, g);
+  // clock tower
+  part('box', LIME, 4, 5, 4, 0, h + 2.5, 0, g);
+  for (const [x, z, ry] of [[2.02, 0, Math.PI / 2], [-2.02, 0, -Math.PI / 2], [0, 2.02, 0], [0, -2.02, Math.PI]]) {
+    const f = part('cyl', mat(0xfffbe8), 1.1, 0.05, 1.1, x, h + 3.4, z, g); f.rotation.order = 'YXZ'; f.rotation.x = Math.PI / 2; f.rotation.y = ry;
+    const hand = part('box', 0x111111, 0.1, 0.8, 0.06, x * 1.02, h + 3.6, z * 1.02, g); hand.rotation.y = ry;
+  }
+  const spire = part('cone', 0x4b5058, 3.1, 5, 3.1, 0, h + 7.5, 0, g); spire.rotation.y = Math.PI / 4;
+  spire.geometry = new THREE.ConeGeometry(1, 1, 4);
+  g.userData.parts = { body, wall, wall2 };
+  return g;
+}
+// a one-story brick/stone storefront that faces +Z, with a parapet, display windows, an awning and a sign
+export function makeStorefront(w, h, d, color, sign, awning) {
+  const g = new THREE.Group();
+  const front = canvasTex(64, 64, (x) => { x.fillStyle = '#' + color.toString(16).padStart(6, '0'); x.fillRect(0, 0, 64, 64);
+    x.fillStyle = '#2f3d4f'; for (let k = 0; k < 4; k++) x.fillRect(4 + k * 15, 6, 9, 14); // upstairs windows
+    x.fillStyle = '#6f8fb0'; x.fillRect(3, 38, 24, 22); x.fillRect(37, 38, 24, 22); x.fillStyle = '#4a2f1c'; x.fillRect(28, 36, 8, 28); });
+  const side = mat(color), roof = mat(0x5a5a5a);
+  const fm = new THREE.MeshLambertMaterial({ color: 0xffffff, map: front });
+  const body = new THREE.Mesh(G.box, [side, side, roof, roof, fm, side]); body.scale.set(w, h, d); body.position.y = h / 2; g.add(body);
+  part('box', color, w + 0.1, 0.7, d + 0.1, 0, h + 0.35, 0, g);
+  if (awning) { const a = part('box', awning, w * 0.9, 0.12, 1.4, 0, h * 0.42, d / 2 + 0.65, g); a.rotation.x = 0.25; }
+  if (sign) {
+    const st = canvasTex(128, 24, (x) => { x.fillStyle = '#1e1a16'; x.fillRect(0, 0, 128, 24); x.fillStyle = '#f4e3b2'; x.font = 'bold 15px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(sign, 64, 13); });
+    st.magFilter = THREE.LinearFilter;
+    const sm = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w * 0.85, 7), Math.min(w * 0.85, 7) * 24 / 128), new THREE.MeshBasicMaterial({ map: st }));
+    sm.position.set(0, h * 0.62, d / 2 + 0.03); g.add(sm);
+  }
+  g.userData.parts = { body, mats: [side, fm] };
+  return g;
+}
+export function makeBandstand() {
+  const g = new THREE.Group();
+  part('cyl', 0xe9e2cf, 2.6, 0.5, 2.6, 0, 0.25, 0, g);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; part('cyl', 0xffffff, 0.08, 2.6, 0.08, Math.sin(a) * 2.3, 1.8, Math.cos(a) * 2.3, g); }
+  const r = part('cone', 0x2f6b3a, 3.0, 1.6, 3.0, 0, 3.9, 0, g); r.geometry = new THREE.ConeGeometry(1, 1, 8);
+  return g;
+}
+// the native-rock star fountain
+export function makeStarFountain(R = 2.4) {
+  const g = new THREE.Group(), rock = mat(0xa89a7e);
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, r = i % 2 ? R * 0.5 : R; const x = Math.sin(a) * r, y = Math.cos(a) * r; i ? shape.lineTo(x, y) : shape.moveTo(x, y); }
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.6, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);
+  g.add(new THREE.Mesh(geo, rock));
+  const water = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat(0x4fb3e8, { emissive: 0x0d3550 })); water.rotation.x = -Math.PI / 2; water.scale.setScalar(0.85); water.position.y = 0.5; g.add(water);
+  part('cyl', rock, 0.3, 1.4, 0.3, 0, 0.7, 0, g);
+  return g;
+}
+// bronze statue: Charles Barnard standing beside his wife Juana on her horse
+export function makeBarnardStatue() {
+  const g = new THREE.Group(), bronze = mat(0x8a5a2e, { emissive: 0x1a0d03 });
+  part('box', 0xb7ab92, 2.6, 1.0, 1.6, 0, 0.5, 0, g);
+  part('box', bronze, 0.5, 0.7, 1.4, 0.4, 1.9, 0, g);                 // horse body
+  part('box', bronze, 0.3, 0.6, 0.35, 0.4, 2.3, 0.75, g).rotation.x = -0.5;
+  for (const [x, z] of [[0.55, 0.5], [0.25, 0.5], [0.55, -0.5], [0.25, -0.5]]) part('box', bronze, 0.1, 0.55, 0.1, x, 1.3, z, g);
+  part('box', bronze, 0.3, 0.55, 0.25, 0.4, 2.45, 0, g); part('sph', bronze, 0.13, 0.15, 0.13, 0.4, 2.85, 0, g); // Juana
+  part('box', bronze, 0.28, 0.9, 0.22, -0.55, 1.45, 0, g); part('sph', bronze, 0.13, 0.15, 0.13, -0.55, 2.05, 0, g); // Charles
+  part('cyl', bronze, 0.22, 0.05, 0.22, -0.55, 2.2, 0, g);
+  return g;
+}
+export function makeAnnex(w = 7, d = 4.5, h = 3.6) {
+  const g = new THREE.Group();
+  part('box', 0xcfc2a0, w, h, d, 0, h / 2, 0, g); part('box', 0xb3a684, w + 0.2, 0.3, d + 0.2, 0, h + 0.15, 0, g);
+  return g;
+}
+export function makePecan(s = 1) {
+  const g = new THREE.Group();
+  part('cyl', 0x6e5038, 0.3 * s, 2.6 * s, 0.3 * s, 0, 1.3 * s, 0, g);
+  part('sph', 0x4f7f34, 2.0 * s, 1.5 * s, 2.0 * s, 0, 3.3 * s, 0, g);
+  part('sph', 0x5c8f3c, 1.4 * s, 1.1 * s, 1.4 * s, 0.6 * s, 4.1 * s, 0.3 * s, g);
+  return g;
+}
+export function makeRubble(w, d) {
+  const g = new THREE.Group();
+  for (let i = 0; i < 9; i++) part('box', pick([0x8e7f6f, 0x9a948c, 0x6e6052, 0xb5a58a]), rand0(0.6, 1.6), rand0(0.3, 0.9), rand0(0.6, 1.6), rand0(-w / 2.5, w / 2.5), 0.25, rand0(-d / 2.5, d / 2.5), g).rotation.y = rand0(0, 3);
+  return g;
+}
+const rand0 = (a, b) => a + Math.random() * (b - a);

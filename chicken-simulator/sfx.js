@@ -154,5 +154,17 @@ export const sfx = {
   heKnew() { return playClip('knew', 1.6); },
   get clipsLoaded() { return Object.keys(clipBuf); },
   get lavaLoaded() { return !!lavaBuf; },
+  get lavaDuration() { return lavaBuf ? lavaBuf.duration : 0; }, // seconds of sounds/lava_chicken.mp3 (0 until it loads)
+  // stop the lava chicken song with a short fade (no scratch)
+  stopLava() { if (!ctx || !lavaPlay) return; const t = ctx.currentTime; try { lavaGain.gain.cancelScheduledValues(t); lavaGain.gain.setValueAtTime(lavaGain.gain.value, t); lavaGain.gain.linearRampToValueAtTime(0.0001, t + 0.2); lavaPlay.stop(t + 0.25); } catch (e) {} lavaPlay = null; },
+  // Lucky's stop-motion ray: a stuttering, stepped zap (original synth)
+  freezeRay() { for (let i = 0; i < 6; i++) tone('square', 1400 - i * 150, 1400 - i * 150, 0.05, 0.12, i * 0.07); noise(0.25, 0.2, 4000, 0.05); },
+  // a pitchfork whooshing through the air, and a hit
+  forkThrow() { noise(0.25, 0.25, 1600); tone('triangle', 500, 250, 0.2, 0.1); },
+  hurt() { tone('square', 420, 160, 0.18, 0.2); noise(0.1, 0.3, 1500); },
+  // a building comes down
+  crumble() { noise(1.2, 0.45, 500); tone('sawtooth', 90, 40, 1.0, 0.25); },
+  moo() { tone('sawtooth', 190, 140, 0.55, 0.16); tone('sine', 150, 110, 0.6, 0.18, 0.05); },
+  furnace() { noise(1.4, 0.3, 900); tone('sine', 110, 70, 1.2, 0.2); },
   ding() { tone('sine', 880, 880, 0.15, 0.3); tone('sine', 1320, 1320, 0.25, 0.3, 0.12); },
 };

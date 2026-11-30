@@ -21,6 +21,23 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none
 #score.rex #meter{background:linear-gradient(90deg,#3fa34d,#b6ff5c)}
 @keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.8)}}
 #meterLabel{display:block;margin-top:4px;font-size:12px}
+#hpBox{display:flex;align-items:center;gap:6px;margin:2px 0 4px;font-size:12px}
+#hpBox .meter{margin-top:0;width:150px;height:14px;border-color:#fff}
+#hpFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#2ecc40,#9dff6a);transition:width .15s}
+#hpBox.low #hpFill{background:linear-gradient(90deg,#ff3b30,#ff8a00);animation:pulse .35s infinite alternate}
+#hpBox.frozen #hpFill{background:linear-gradient(90deg,#4fc3f7,#e0fbff)}
+#hpNum{font:900 15px Impact,system-ui;min-width:2.2em}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 45%,rgba(255,0,0,.75) 100%)}
+#lava{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:linear-gradient(#ff6a00,#c62828);border:3px solid #000;border-radius:12px;padding:4px 14px;font:900 16px Impact,system-ui;letter-spacing:.05em;white-space:nowrap}
+#lava b{font-size:22px;margin-left:6px}
+#lava[hidden],#mercy[hidden],#goWhy[hidden]{display:none}
+#mercy{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.65);color:#fff;border:2px solid #9dff6a;border-radius:14px;padding:7px 10px 7px 14px;font:700 14px system-ui;white-space:nowrap}
+#bMercy{font:900 15px Impact,system-ui;letter-spacing:.04em;background:#3fa34d;color:#fff;border:3px solid #000;border-radius:10px;padding:5px 12px;cursor:pointer;touch-action:none}
+#bMercy kbd{font:700 11px ui-monospace,monospace;background:rgba(0,0,0,.35);border-radius:4px;padding:1px 5px;margin-left:6px}
+body.touch #mercy{bottom:auto;top:46%;font-size:13px}
+body.touch #bMercy kbd{display:none}
+body.ending #mercy,body.ending #lava{display:none}
+#goWhy{margin:-6px 0 12px;font:800 clamp(16px,3.5vw,22px) system-ui;color:#fff;text-shadow:0 2px 0 #000;text-align:center}
 #card{display:grid;grid-template-columns:auto 2.2em auto 2.2em;gap:1px 6px;margin-top:6px;padding:5px 8px;background:rgba(0,0,0,.45);border-radius:8px;font-size:11px;font-weight:700;letter-spacing:.02em;width:max-content;max-width:200px}
 #card b{font:900 13px Impact,system-ui;color:#ffe14a;text-align:right}
 #obj{position:absolute;right:12px;top:12px;background:rgba(0,0,0,.45);border-radius:10px;padding:8px 12px 8px 10px;font-size:13px;max-width:250px}
@@ -88,6 +105,9 @@ body.touch #card{font-size:10px;max-width:160px;gap:0 5px;padding:4px 6px}
 body.touch #card b{font-size:12px}
 @media (orientation:landscape){body.touch #powers{top:12px;left:190px;flex-direction:row}}
 body.touch .pw{font-size:13px;padding:8px 10px}
+body.touch #hpBox .meter{width:92px}
+body.touch #powers{top:222px}
+@media (orientation:landscape){body.touch #powers{top:12px}}
 body.touch .pw kbd{display:none}
 body.ending #powers,body.ending #touch,body.ending #cross,body.ending #heat,body.ending #score,body.ending #obj{display:none}
 #gameover{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding:7vh 16px 0;background:linear-gradient(rgba(20,0,30,.55),rgba(20,0,30,0) 70%);z-index:6;box-sizing:border-box}
@@ -111,13 +131,16 @@ body.ending #powers,body.ending #touch,body.ending #cross,body.ending #heat,body
 <canvas id="c"></canvas>
 <div id="popups"></div>
 <div id="hud">
-  <div id="score">CHAOS<span id="pts">0</span><div class="meter"><i id="meter"></i></div><span id="meterLabel">T-Rex charge</span><div id="card" aria-label="Scorecard"></div></div>
+  <div id="score">CHAOS<span id="pts">0</span><div id="hpBox" aria-label="Chicken health">HEALTH<div class="meter"><i id="hpFill"></i></div><span id="hpNum">100</span></div><div class="meter"><i id="meter"></i></div><span id="meterLabel">T-Rex charge</span><div id="card" aria-label="Scorecard"></div></div>
   <div id="obj"><b>TAKE OVER THE TOWN</b><ul id="objList"></ul></div>
   <div id="cross"></div>
   <div id="heat"><i></i></div>
   <div id="hint"></div>
   <div id="toast"></div>
+  <div id="lava" hidden>LA LA LA LAVA CHICKEN <b id="lavaT">19</b></div>
 </div>
+<div id="hurt"></div>
+<div id="mercy" hidden><span>Do you feel sorry for this human?</span><button id="bMercy" type="button">YES<kbd>L</kbd></button></div>
 <div id="flash"></div>
 <div id="touch">
   <div id="stick"><div id="knob"></div></div>
@@ -127,12 +150,12 @@ body.ending #powers,body.ending #touch,body.ending #cross,body.ending #heat,body
   <button class="tb" id="bRex">REX</button>
 </div>
 <div id="powers">
-  <button class="pw" id="bLucky" type="button" aria-label="Call Lucky">&#128760; CALL LUCKY<kbd>L</kbd></button>
   <button class="pw" id="bCorn" type="button" aria-label="Corn Cannon Airstrike">&#127805; CORN CANNON<kbd>C</kbd></button>
 </div>
 <div id="gameover" role="dialog" aria-live="assertive" aria-label="Game over">
   <h2 id="goTitle" hidden>GAME OVER</h2>
-  <div class="bubble"><span class="who">ᛑᛗᛛ•𝓣𝓱𝓮 𝓗𝓪𝓷𝓷𝓪𝓱•|-/</span><span id="hannahSays"></span></div>
+  <p id="goWhy" hidden></p>
+  <div class="bubble"><span class="who" id="goWho">ᛑᛗᛛ•𝓣𝓱𝓮 𝓗𝓪𝓷𝓷𝓪𝓱•|-/</span><span id="hannahSays"></span></div>
   <div id="goBottom"><button id="again" type="button" hidden>PLAY AGAIN</button><div id="goCard" hidden></div></div>
 </div>
 <div id="start">
@@ -143,10 +166,10 @@ body.ending #powers,body.ending #touch,body.ending #cross,body.ending #heat,body
       <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk, <kbd>Shift</kbd> sprint</li>
       <li><kbd>Mouse</kbd> look, <kbd>Click</kbd> or <kbd>F</kbd> laser eyes (hold)</li>
       <li><kbd>Space</kbd> jump, press again in the air to flap</li>
-      <li><kbd>E</kbd> hold near a dog to train it, then ride it</li>
+      <li><kbd>E</kbd> hold near a dog to hypnotize it into a dog of war, then ride it</li>
       <li><kbd>T</kbd> turn into a T-Rex when the meter is full</li>
-      <li><kbd>L</kbd> call Lucky's saucer, <kbd>C</kbd> corn cannon airstrike, <kbd>P</kbd> poop</li>
-      <li>Roasted humans drop shiny loot: walk over it. Watch out for pitchforks.</li>
+      <li><kbd>L</kbd> yes, I feel sorry for this human (Lucky beams them out), <kbd>C</kbd> corn cannon airstrike, <kbd>P</kbd> poop</li>
+      <li>Roasted humans drop shiny loot: walk over it. Watch your health: Farmer Bob throws pitchforks.</li>
       <li><kbd>M</kbd> sound on or off, <kbd>Esc</kbd> free the mouse</li>
       <li>Stand on the train tracks if you dare.</li>
       <li>Whatever you do, leave the black cat alone.</li>
@@ -154,10 +177,10 @@ body.ending #powers,body.ending #touch,body.ending #cross,body.ending #heat,body
     <ul class="touchonly">
       <li>Left stick walks. Drag anywhere else to look.</li>
       <li>Hold <b>ZAP</b> for laser eyes. <b>JUMP</b> twice to flap.</li>
-      <li>Hold <b>DOG</b> next to a dog to train it, tap to ride.</li>
+      <li>Hold <b>DOG</b> next to a dog to hypnotize it, tap to ride.</li>
       <li><b>REX</b> lights up when the meter is full.</li>
-      <li><b>CALL LUCKY</b> and <b>CORN CANNON</b> sit under the scorecard.</li>
-      <li>Roasted humans drop shiny loot: walk over it. Watch out for pitchforks.</li>
+      <li><b>CORN CANNON</b> sits under the scorecard. Near a human, tap <b>YES</b> if you feel sorry for them.</li>
+      <li>Roasted humans drop shiny loot: walk over it. Watch your health: Farmer Bob throws pitchforks.</li>
       <li>Whatever you do, leave the black cat alone.</li>
     </ul>
     <div><button id="play">PLAY</button></div>
