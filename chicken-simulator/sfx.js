@@ -40,6 +40,8 @@ export function initAudio() {
     loadLava(); loadClips();
   } catch (e) { ctx = null; }
 }
+// the rotate-your-phone pause: freeze every sound (songs included) and pick up where they left off
+export function setAudioPaused(p) { try { if (ctx) { if (p) ctx.suspend(); else ctx.resume(); } } catch (e) {} }
 export function toggleSound() { on = !on; if (master) master.gain.value = on ? 0.35 : 0; return on; }
 
 function tone(type, f0, f1, dur, vol = 0.5, delay = 0) {

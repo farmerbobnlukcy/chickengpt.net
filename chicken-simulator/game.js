@@ -2,7 +2,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { makeRex, makeBuilding, makeTree, makeDustPile, makeChicken, mat, makeCourthouse, makeStorefront, makeBandstand, makeStarFountain, makeBarnardStatue, makeAnnex, makePecan, makeRubble, makeThrownFork, makeFurnace, makeRotisserie } from './models.js';
 import { ENTITIES, QUANTITIES, SPAWNABLE } from './entities.js';
-import { initAudio, toggleSound, sfx } from './sfx.js';
+import { initAudio, toggleSound, setAudioPaused, sfx } from './sfx.js';
 import { DIALOGUE as D, line } from './dialogue.js'; // every spoken line lives in dialogue.js
 
 const $ = id => document.getElementById(id);
@@ -893,8 +893,12 @@ function updateDog(e, dt, pd) {
 
 // ---------- input ----------
 const keys = new Set(); let mouseFire = false, touchFire = false, actHeld = false, actConsumed = false, jumpQueued = false, started = false;
-const STICK_STEER = 2.0; // rad/s the camera follows the stick at full sideways push
-const stick = { x: 0, y: 0, id: null }; let lookId = null, lookX = 0, lookY = 0, dragLook = false;
+const STICK_FOLLOW = 5.5; // rad/s the camera (and the sight) swings to face where the stick is taking the chicken
+// stick directions are read against refYaw, the view when the thumb went down, so the chicken really turns around
+// when you pull back (instead of walking backward looking over its shoulder) and the camera never chases its own tail.
+// Swing the thumb to a new direction (or recenter it) and refYaw catches up to the current view, so the stick always
+// means "that way on the screen right now". Dragging the aim pad rotates refYaw along with the view.
+const stick = { x: 0, y: 0, id: null }; let lookId = null, lookX = 0, lookY = 0, dragLook = false, refYaw = null, stickAng = null, padSwipe = 0;
 addEventListener('keydown', e => {
   if (!started || ending) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -908,6 +912,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyL') callLucky();
   if (e.code === 'KeyC') cornStrike();
   if (e.code === 'KeyP' && !player.isRex) dropPoop();
+  if (e.code === 'KeyQ') toggleLock();
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyE') { actHeld = false; actConsumed = false; } });
 addEventListener('blur', () => { keys.clear(); mouseFire = false; touchFire = false; actHeld = false; });
@@ -921,22 +926,31 @@ canvas.addEventListener('mousedown', e => {
 addEventListener('mouseup', e => { if (e.button === 0) mouseFire = false; dragLook = false; });
 addEventListener('mousemove', e => {
   if (!started || isTouch) return;
-  if (!bust && (document.pointerLockElement === canvas || dragLook)) { yaw -= e.movementX * 0.0025; pitch = clamp(pitch + e.movementY * 0.0025, PITCH_MIN, 1.2); }
+  if (!bust && !lock && (document.pointerLockElement === canvas || dragLook)) { yaw -= e.movementX * 0.0025; pitch = clamp(pitch + e.movementY * 0.0025, PITCH_MIN, 1.2); }
 });
-canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || !started) return; lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY; });
+// the aim pad (right side; dragging anywhere else off the stick works too): drag to aim. With LOCK on, a sideways swipe
+// hops the lock to the next target that way.
+const startLook = e => { if (e.pointerType !== 'touch' || !started || paused) return; lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY; padSwipe = 0; };
+canvas.addEventListener('pointerdown', startLook);
+$('pad').addEventListener('pointerdown', e => { e.preventDefault(); startLook(e); });
 addEventListener('pointermove', e => {
-  if (e.pointerId === lookId && !bust) { yaw -= (e.clientX - lookX) * 0.006; pitch = clamp(pitch + (e.clientY - lookY) * 0.005, PITCH_MIN, 1.2); lookX = e.clientX; lookY = e.clientY; }
+  if (e.pointerId === lookId && !bust && !paused) {
+    const dx = e.clientX - lookX, dy = e.clientY - lookY;
+    if (lock) { padSwipe += dx; if (Math.abs(padSwipe) > 60) { switchLock(Math.sign(padSwipe)); padSwipe = 0; } }
+    else { yaw -= dx * 0.006; if (refYaw != null) refYaw -= dx * 0.006; pitch = clamp(pitch + dy * 0.005, PITCH_MIN, 1.2); }
+  }
   if (e.pointerId === lookId) { lookX = e.clientX; lookY = e.clientY; }
   if (e.pointerId === stick.id) moveStick(e);
 });
-const endPtr = e => { if (e.pointerId === lookId) lookId = null; if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; $('knob').style.transform = ''; } };
+function releaseStick() { stick.id = null; stick.x = stick.y = 0; refYaw = null; stickAng = null; $('knob').style.transform = ''; }
+const endPtr = e => { if (e.pointerId === lookId) lookId = null; if (e.pointerId === stick.id) releaseStick(); };
 addEventListener('pointerup', endPtr); addEventListener('pointercancel', endPtr);
 function moveStick(e) {
   const r = $('stick').getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
   const d = Math.hypot(dx, dy), m = 45; if (d > m) { dx *= m / d; dy *= m / d; }
   stick.x = dx / m; stick.y = dy / m; $('knob').style.transform = `translate(${dx}px,${dy}px)`;
 }
-$('stick').addEventListener('pointerdown', e => { e.preventDefault(); stick.id = e.pointerId; moveStick(e); });
+$('stick').addEventListener('pointerdown', e => { e.preventDefault(); if (paused) return; stick.id = e.pointerId; refYaw = yaw; moveStick(e); });
 function holdBtn(id, down, up) {
   const b = $(id);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); down(); });
@@ -946,6 +960,7 @@ holdBtn('bZap', () => touchFire = true, () => touchFire = false);
 holdBtn('bJump', () => jumpQueued = true);
 holdBtn('bAct', () => actHeld = true, () => { actHeld = false; actConsumed = false; });
 holdBtn('bRex', () => tryRex());
+holdBtn('bLock', () => toggleLock());
 // power buttons: pointerdown for mouse + touch (no focus steal, so Space still jumps), click for keyboard users
 function powerBtn(id, fn) {
   const b = $(id);
@@ -956,6 +971,7 @@ powerBtn('bMercy', () => callLucky());
 powerBtn('bCorn', () => cornStrike());
 $('again').addEventListener('click', () => resetGame());
 $('play').addEventListener('click', () => {
+  if (isTouch) goLandscape();
   initAudio(); started = true; document.body.classList.add('playing'); $('start').style.display = 'none'; clock = performance.now();
   if (!isTouch) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {} }
   toast('CAUSE CHAOS', 1.6); sfx.cluck();
@@ -1014,6 +1030,89 @@ function updateAct(dt) {
   const h = $('hint'); if (h.textContent !== hint) { h.textContent = hint; h.style.display = hint ? 'block' : 'none'; }
 }
 
+// ---------- LOCK (aim assist) ----------
+// Tap LOCK (or Q) and the sight sticks to one target: the camera keeps it centered, the chicken's head stays on it,
+// and the laser goes straight to it, so you can run any direction (even away) and keep firing. Tap again to let go.
+// If the target dies, gets beamed up or runs out of range, the lock hops to the next one near it, or lets go.
+// Never locks the black cat (lasering him ends the game), dogs (your future mounts), the chicken army or the guy holding a chicken.
+const LOCK_TYPES = new Set(['human', 'car', 'cow', 'chicken', 'cat', 'trash', 'steve']);
+const LOCK_RANGE = 60, LOCK_KEEP = 75;
+let lock = null;
+const lockable = e => e && e.alive && !e.remove && LOCK_TYPES.has(e.type) && e !== player.riding && !['down', 'abducted', 'held', 'eaten'].includes(e.state);
+const flatD = (e, x = player.pos.x, z = player.pos.z) => Math.hypot(e.pos.x - x, e.pos.z - z);
+function bestLock(nearX, nearZ, skip) {
+  let best = null, bs = Infinity;
+  for (const e of entities) {
+    if (!lockable(e) || e === skip) continue;
+    const d = flatD(e); if (d > LOCK_RANGE) continue;
+    // near a spot (retarget): closest to the old target; otherwise: closest to the middle of the view, then nearest
+    const s = nearX != null ? flatD(e, nearX, nearZ) : Math.abs(angDiff(Math.atan2(e.pos.x - player.pos.x, e.pos.z - player.pos.z), yaw)) * 25 + d;
+    if (s < bs) { bs = s; best = e; }
+  }
+  return nearX != null && best && flatD(best, nearX, nearZ) > 25 ? null : best;
+}
+function setLock(e) { if (!e && stick.id != null) { refYaw = yaw; stickAng = null; } lock = e; $('bLock').classList.toggle('on', !!e); $('lockMark').hidden = !e; }
+function toggleLock() {
+  if (!started || ending || bust || paused) return;
+  if (lock) { setLock(null); toast('LOCK OFF', 0.8); return; }
+  const e = lockable(aimed) && flatD(aimed) <= LOCK_RANGE ? aimed : bestLock();
+  if (!e) { toast('NOTHING TO LOCK', 1); return; }
+  setLock(e); toast('LOCKED ON', 0.8); sfx.ding();
+}
+function screenX(e) { tv.copy(center(e)).project(camera); return tv.z < 1 ? tv.x : null; }
+function switchLock(dir) { // aim-pad swipe: hop to the nearest target on that side of the screen
+  if (!lock) return; const x0 = screenX(lock) ?? 0; let best = null, bd = Infinity;
+  for (const e of entities) { if (!lockable(e) || e === lock || flatD(e) > LOCK_RANGE) continue; const x = screenX(e); if (x == null) continue; const d = (x - x0) * dir; if (d > 0 && d < bd) { bd = d; best = e; } }
+  if (best) { setLock(best); sfx.ding(); }
+}
+function updateLock(dt) {
+  if (!lock) return;
+  if (ending || !started) { setLock(null); return; }
+  if (!lockable(lock) || flatD(lock) > LOCK_KEEP) {
+    const next = bestLock(lock.pos.x, lock.pos.z, lock);
+    if (next) setLock(next); else { setLock(null); toast('LOCK LOST', 0.9); return; }
+  }
+  if (bust || standoff) return; // scripted scenes drive the camera themselves
+  yaw = turnTo(yaw, Math.atan2(lock.pos.x - player.pos.x, lock.pos.z - player.pos.z), dt * 8);
+  pitch += (clamp(pitch, 0.1, 0.45) - pitch) * Math.min(1, dt * 4); // a comfortable over-the-shoulder view
+}
+function lockShot() { // the laser goes straight to the locked target, unless a wall is in the way
+  const to = center(lock); ray.origin.copy(player.pos); ray.origin.y += player.isRex ? 5 : 1.1;
+  ray.direction.copy(to).sub(ray.origin); let best = ray.direction.length(); ray.direction.normalize();
+  let hitW = null; for (const w of walls) { const t = rayBox(w); if (t !== null && t > 0.3 && t < best) { best = t; hitW = w; } }
+  return hitW ? { e: null, point: ray.at(best, new THREE.Vector3()), t: best, w: hitW, lucky: false } : { e: lock, point: to, t: best, w: null, lucky: false };
+}
+function updateLockMark() {
+  const m = $('lockMark'); if (!lock || bust || standoff) { if (!m.hidden) m.hidden = true; return; }
+  tv.copy(center(lock)).project(camera);
+  if (tv.z >= 1) { m.hidden = true; return; }
+  m.hidden = false; m.style.transform = `translate(${((tv.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - tv.y) / 2 * innerHeight).toFixed(1)}px)`;
+}
+
+// ---------- landscape only (phones / tablets) ----------
+// Play goes fullscreen and asks the browser to lock landscape (Android Chrome does; iPhone Safari can't). Whenever a
+// touch device is held in portrait anyway, a "rotate your phone" screen covers the game and the game pauses
+// (sim, sounds and touches); turning the phone back resumes it right where it was.
+let paused = false;
+function goLandscape() {
+  const el = document.documentElement, lockIt = () => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(() => {}); } catch (err) {} };
+  try {
+    const fs = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null;
+    if (fs && fs.then) fs.then(lockIt, lockIt); else lockIt();
+  } catch (err) { lockIt(); }
+}
+function checkOrientation() {
+  const portrait = isTouch && innerHeight > innerWidth;
+  $('rotate').hidden = !portrait; document.body.classList.toggle('portrait', portrait);
+  if (portrait === paused) return;
+  paused = portrait;
+  if (paused) { releaseStick(); lookId = null; touchFire = mouseFire = false; actHeld = false; jumpQueued = false; keys.clear(); sfx.laser(false, false); }
+  setAudioPaused(paused);
+  clock = performance.now(); // no time jump on resume
+}
+addEventListener('resize', checkOrientation); addEventListener('orientationchange', checkOrientation);
+if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', checkOrientation);
+
 // ---------- laser ----------
 const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 8); beamGeo.translate(0, 0.5, 0);
 const beamOuter = new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -1066,7 +1165,7 @@ function updateLaser(dt) {
   const hot = overheatT > 0, hb = $('heat');
   if (hb) { hb.style.display = laserHeat > 0.05 ? 'block' : 'none'; hb.firstChild.style.width = Math.min(100, laserHeat / LP.laserHeat * 100).toFixed(1) + '%'; hb.classList.toggle('hot', hot); }
   $('cross').classList.toggle('hot', hot);
-  const res = bust ? { point: bust.aim.clone(), e: null } : standoff && standoff.laser ? { point: standoff.aim.clone(), e: null } : pick(); aimed = res.e;
+  const res = bust ? { point: bust.aim.clone(), e: null } : standoff && standoff.laser ? { point: standoff.aim.clone(), e: null } : lock ? lockShot() : pick(); aimed = res.e;
   $('cross').classList.toggle('on', !!aimed);
   sfx.laser(firing, player.isRex);
   const model = player.isRex ? player.rex : player.chicken, P = model.userData.parts;
@@ -1100,22 +1199,29 @@ function updateLaser(dt) {
 let shake = 0;
 function updatePlayer(dt) {
   const rex = player.isRex, riding = player.riding;
-  let ix = 0, iz = 0;
+  let ix = 0, iz = 0, sx = 0, sz = 0;
   // health comes back slowly after a while without a hit; Lucky's stop-motion ray freezes you in place
   player.hurtT += dt; if (player.hurtT > ENTITIES.player.regenDelay && player.hp < ENTITIES.player.hp && !ending) player.hp = Math.min(ENTITIES.player.hp, player.hp + ENTITIES.player.regen * dt);
   const frozen = player.frozenT > 0; if (frozen) { player.frozenT -= dt; jumpQueued = false; }
   if (started && !standoff && !bust && !frozen) {
     if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
-    ix += stick.x; iz -= stick.y;
+    sx = stick.x; sz = -stick.y;
   }
-  const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
+  if (stick.id != null && !lock) { // re-read the stick against the current view whenever the thumb changes direction
+    const sm = Math.hypot(sx, sz);
+    if (sm < 0.2) { refYaw = yaw; stickAng = null; }
+    else if (sm > 0.35) { const a = Math.atan2(sx, sz); if (stickAng == null) stickAng = a; else if (Math.abs(angDiff(a, stickAng)) > 0.6) { refYaw = yaw; stickAng = a; } }
+  }
+  // keys move relative to the view; the stick relative to refYaw (see STICK_FOLLOW), or to the view while locked on
   const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw);
-  const mx = fx * iz + rx * ix, mz = fz * iz + rz * ix;
-  // phones: the left stick also swings the camera toward where you push, so the chicken runs into the screen
-  // (on desktop the mouse aims the camera; this only kicks in while the stick is held and you're not dragging to look)
-  if (stick.id != null && lookId == null && !firing && started && !standoff && !bust && il > 0.2 && iz > -0.35)
-    yaw = turnTo(yaw, Math.atan2(mx, mz), dt * STICK_STEER * Math.min(1, Math.abs(ix) * 1.6));
+  const sy = lock || refYaw == null ? yaw : refYaw, ssx = Math.sin(sy), ssz = Math.cos(sy);
+  let mx = fx * iz + rx * ix + ssx * sz - ssz * sx, mz = fz * iz + rz * ix + ssz * sz + ssx * sx;
+  const il = Math.hypot(mx, mz); if (il > 1) { mx /= il; mz /= il; }
+  // phones: the sight follows the chicken. Push the stick any way (back included) and the camera, the crosshair and the
+  // laser swing around to face that way. With LOCK on, the lock owns the view instead and the chicken can strafe/back up.
+  if (stick.id != null && !lock && started && !standoff && !bust && Math.hypot(sx, sz) > 0.2)
+    yaw = turnTo(yaw, Math.atan2(mx, mz), dt * STICK_FOLLOW);
   const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.95;
   const speed = rex ? (sprint ? 15 : 10) : riding ? (sprint ? 16 : 11) : (sprint ? 8 : 5);
   const k = 1 - Math.exp(-dt * (standoff ? 1.6 : player.onGround ? 10 : 2.5)); // the standoff brakes slowly
@@ -1123,6 +1229,7 @@ function updatePlayer(dt) {
   if (player.knockCD <= 0.6) { player.vel.x += (mx * speed - player.vel.x) * k; player.vel.z += (mz * speed - player.vel.z) * k; }
   if (bust) player.heading = turnTo(player.heading, bust.face, dt * 7);
   else if (standoff) player.heading = turnTo(player.heading, standoff.face, dt * 3);
+  else if (lock) player.heading = turnTo(player.heading, Math.atan2(lock.pos.x - player.pos.x, lock.pos.z - player.pos.z), dt * 12); // eyes on the target, legs go wherever
   else if (firing) player.heading = turnTo(player.heading, yaw, dt * 12);
   else if (il > 0.1) player.heading = turnTo(player.heading, Math.atan2(mx, mz), dt * 10);
   // jump / flap
@@ -1926,7 +2033,7 @@ function resetGame() {
   player.chicken.visible = true;
   player.pos.set(10, 0, 10); player.vel.set(0, 0, 0);
   player.chicken.visible = true; player.rex.visible = false; player.chicken.rotation.set(0, 0, 0); player.chicken.scale.setScalar(1);
-  yaw = Math.PI / 4; pitch = 0.25; carN = 0; trainT = 0; trainDog = null; refillT = 0;
+  setLock(null); yaw = Math.PI / 4; pitch = 0.25; carN = 0; trainT = 0; trainDog = null; refillT = 0;
   huddleT = QUANTITIES.human.huddleRespawnDelay; for (const k of Object.keys(spawnT)) delete spawnT[k];
   initWorld();
   document.body.classList.remove('ending'); $('gameover').classList.remove('show'); $('goTitle').hidden = true; $('goCard').hidden = true;
@@ -1946,7 +2053,7 @@ function updateHud() {
 }
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - clock) / 1000)); clock = now;
-  try { update(dt); renderer.render(scene, camera); } catch (err) { stats.errors++; console.error(err); }
+  try { if (!paused) update(dt); renderer.render(scene, camera); } catch (err) { stats.errors++; console.error(err); }
   requestAnimationFrame(frame);
 }
 function update(dt) {
@@ -1954,7 +2061,7 @@ function update(dt) {
     if (ending) updateEnding(dt); else updatePlayer(dt);
     for (const e of entities) if (e !== player.riding) updateEntity(e, dt);
     for (let i = entities.length - 1; i >= 0; i--) if (entities[i].remove) { scene.remove(entities[i].obj); entities.splice(i, 1); }
-    updateCamera(dt); updateLaser(dt); if (!ending && !bust) updateAct(dt); respawn(dt); updateLucky(dt); updateCorn(dt); updateTrain(dt); updateSteve(dt);
+    updateLock(dt); updateCamera(dt); updateLaser(dt); updateLockMark(); if (!ending && !bust) updateAct(dt); respawn(dt); updateLucky(dt); updateCorn(dt); updateTrain(dt); updateSteve(dt);
     updateForks(dt); updateBuildings(dt); updateCowSay(dt); updateHud();
     updateLoot(dt); updatePoop(dt); updateChatter(dt); simT += dt;
     $('bCorn').classList.toggle('busy', cornBusy());
@@ -1968,7 +2075,7 @@ function update(dt) {
     renderObj(); renderCard();
   }
 }
-updateCamera(0); requestAnimationFrame(frame);
+updateCamera(0); checkOrientation(); requestAnimationFrame(frame);
 
 // Test hooks for automated play-testing.
 window.__chicken = {
@@ -2009,6 +2116,9 @@ window.__chicken = {
   get holder() { const e = entities.find(x => x.kind === 'holder'); return { spawned: holderSpawned, fired: holderFired, timer: holderT, alive: !!(e && e.alive), state: e ? e.state : null, freed: freed ? { t: freed.t, y: freed.obj.position.y, x: freed.obj.position.x, z: freed.obj.position.z } : null }; },
   spawnHolder(dist = 12, ang = null) { holderSpawned = true; const a = ang ?? yaw; const e = spawn('holder', new THREE.Vector3(player.pos.x + Math.sin(a) * dist, 0, player.pos.z + Math.cos(a) * dist)); e.heading = a + Math.PI; e.obj.rotation.y = e.heading; return true; },
   setYaw(v) { yaw = v; },
+  // test-only: LOCK + phone input
+  toggleLock: () => toggleLock(), get lock() { return lock ? { kind: lock.kind, type: lock.type, alive: lock.alive, d: flatD(lock), e: lock } : null; },
+  get paused() { return paused; }, get pitch() { return pitch; }, get aimed() { return aimed; },
   get health() { return { hp: player.hp, frozen: player.frozenT }; }, hurt: n => hurtChicken(n), freeze: () => freezeChicken(),
   get buildings() { return blds.map(b => ({ name: b.name, hp: b.hp, dead: b.dead, falling: b.fall >= 0, x: b.x, z: b.z, h: b.h, w: b.w, d: b.d })); },
   get luckyInfo() { return { gone: luckyGone, hp: luckyHp, timer: luckyT, phase: lucky ? lucky.phase : null, mercy: lucky ? lucky.mercy : null, pos: lucky ? lucky.obj.position.toArray() : null, tgt: lucky && lucky.tgt ? lucky.tgt.kind : null }; },

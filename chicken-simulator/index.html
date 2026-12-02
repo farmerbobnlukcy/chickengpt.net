@@ -109,7 +109,7 @@ body.touch #hpBox .meter{width:92px}
 body.touch #powers{top:222px}
 @media (orientation:landscape){body.touch #powers{top:12px}}
 body.touch .pw kbd{display:none}
-body.ending #powers,body.ending #touch,body.ending #cross,body.ending #heat,body.ending #score,body.ending #obj{display:none}
+body.ending #lockMark,body.ending #powers,body.ending #touch,body.ending #cross,body.ending #heat,body.ending #score,body.ending #obj{display:none}
 #gameover{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding:7vh 16px 0;background:linear-gradient(rgba(20,0,30,.55),rgba(20,0,30,0) 70%);z-index:6;box-sizing:border-box}
 #gameover.show{display:flex}
 .bubble{position:relative;max-width:560px;background:#fff;color:#111;border:4px solid #1c1024;border-radius:22px;padding:14px 18px 16px;box-shadow:0 6px 0 rgba(0,0,0,.45);font:700 clamp(14px,2.4vw,18px)/1.4 system-ui}
@@ -124,7 +124,24 @@ body.ending #powers,body.ending #touch,body.ending #cross,body.ending #heat,body
 #goCard div{display:grid;grid-template-columns:auto auto auto auto;gap:2px 10px}
 #goCard div b{color:#ffe14a;text-align:right}
 #again:active{transform:translateY(3px);box-shadow:0 2px 0 #7a0e0a}
+#pad{position:fixed;left:46%;right:0;top:30%;bottom:0;border:2px dashed rgba(255,255,255,.22);border-right:0;border-bottom:0;border-radius:22px 0 0 0;background:rgba(255,255,255,.04);touch-action:none}
+#pad span{position:absolute;left:14px;top:10px;font:800 11px system-ui;letter-spacing:.12em;color:rgba(255,255,255,.55)}
+#bLock{right:226px;bottom:24px;font-size:13px}
+#bLock.on{background:rgba(255,59,48,.9);box-shadow:0 0 12px #ff3b30}
+#lockMark{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2}
+#lockMark[hidden]{display:none}
+#lockMark i{position:absolute;left:-25px;top:-25px;width:44px;height:44px;border:3px dashed #ff3b30;border-radius:50%;box-shadow:0 0 8px #ff3b30;animation:lockspin 2.4s linear infinite}
+#lockMark b{position:absolute;left:-30px;top:26px;width:60px;text-align:center;font:900 11px Impact,system-ui;letter-spacing:.1em;color:#ff3b30;-webkit-text-stroke:.4px #000}
+@keyframes lockspin{to{transform:rotate(360deg)}}
+#rotate{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:#111;color:#fff;text-align:center;font:800 18px system-ui}
+#rotate[hidden]{display:none}
+#rotate .ph{width:54px;height:90px;border:5px solid #ffe14a;border-radius:12px;animation:rot 1.8s ease-in-out infinite}
+#rotate h2{margin:0;font:900 32px/1 Impact,system-ui;color:#ffe14a;letter-spacing:.03em}
+#rotate p{margin:0;font-weight:600;font-size:15px;opacity:.8}
+@keyframes rot{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+@media (max-height:520px){#start .card{max-width:860px;padding:8px 16px}#start h1{font-size:36px}#start h1 br{display:none}#start .tag{margin:4px 0 8px;font-size:14px}#start ul{columns:2;column-gap:26px;font-size:12px;line-height:1.35;margin-bottom:8px}#start li{break-inside:avoid;margin-bottom:3px}#play{font-size:20px;padding:8px 36px}#start .foot{margin-top:6px}}
 .touchonly{display:none}body.touch .touchonly{display:block}body.touch .deskonly{display:none}
+#start .touchonly,body.touch #start .deskonly{display:none}body.touch #start .touchonly{display:inline-block}
 </style>
 </head>
 <body>
@@ -142,13 +159,17 @@ body.ending #powers,body.ending #touch,body.ending #cross,body.ending #heat,body
 <div id="hurt"></div>
 <div id="mercy" hidden><span>Do you feel sorry for this human?</span><button id="bMercy" type="button">YES<kbd>L</kbd></button></div>
 <div id="flash"></div>
+<div id="lockMark" hidden><i></i><b>LOCKED</b></div>
 <div id="touch">
+  <div id="pad"><span>AIM PAD</span></div>
   <div id="stick"><div id="knob"></div></div>
   <button class="tb" id="bZap">ZAP</button>
   <button class="tb" id="bJump">JUMP</button>
   <button class="tb" id="bAct">DOG</button>
   <button class="tb" id="bRex">REX</button>
+  <button class="tb" id="bLock" type="button" aria-label="Lock on (aim assist)">LOCK</button>
 </div>
+<div id="rotate" hidden role="alert"><div class="ph"></div><h2>TURN YOUR PHONE SIDEWAYS</h2><p>Chicken Simulator plays in landscape only. The game is paused until you rotate.</p></div>
 <div id="powers">
   <button class="pw" id="bCorn" type="button" aria-label="Corn Cannon Airstrike">&#127805; CORN CANNON<kbd>C</kbd></button>
 </div>
@@ -160,7 +181,7 @@ body.ending #powers,body.ending #touch,body.ending #cross,body.ending #heat,body
 </div>
 <div id="start">
   <div class="card">
-    <h1>CHICKEN<br>SIMULATOR</h1>
+    <h1>CHICKEN <br>SIMULATOR</h1>
     <p class="tag">One regular old chicken. Laser eyes. A whole town that has it coming.</p>
     <ul class="deskonly">
       <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk, <kbd>Shift</kbd> sprint</li>
@@ -170,12 +191,15 @@ body.ending #powers,body.ending #touch,body.ending #cross,body.ending #heat,body
       <li><kbd>T</kbd> turn into a T-Rex when the meter is full</li>
       <li><kbd>L</kbd> yes, I feel sorry for this human (Lucky beams them out), <kbd>C</kbd> corn cannon airstrike, <kbd>P</kbd> poop</li>
       <li>Roasted humans drop shiny loot: walk over it. Watch your health: Farmer Bob throws pitchforks.</li>
+      <li><kbd>Q</kbd> lock on to a target (aim assist), <kbd>Q</kbd> again to let go</li>
       <li><kbd>M</kbd> sound on or off, <kbd>Esc</kbd> free the mouse</li>
       <li>Stand on the train tracks if you dare.</li>
       <li>Whatever you do, leave the black cat alone.</li>
     </ul>
     <ul class="touchonly">
-      <li>Left stick walks. Drag anywhere else to look.</li>
+      <li>Left stick walks, and the chicken looks where it's going.</li>
+      <li>Drag the <b>AIM PAD</b> on the right to aim.</li>
+      <li><b>LOCK</b> sticks your sight on one target: run any way and keep zapping. Swipe the pad to switch, tap LOCK to let go.</li>
       <li>Hold <b>ZAP</b> for laser eyes. <b>JUMP</b> twice to flap.</li>
       <li>Hold <b>DOG</b> next to a dog to hypnotize it, tap to ride.</li>
       <li><b>REX</b> lights up when the meter is full.</li>
