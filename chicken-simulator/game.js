@@ -897,7 +897,9 @@ const STICK_FOLLOW = 5.5; // rad/s the camera (and the sight) swings to face whe
 // stick directions are read against refYaw, the view when the thumb went down, so the chicken really turns around
 // when you pull back (instead of walking backward looking over its shoulder) and the camera never chases its own tail.
 // Swing the thumb to a new direction (or recenter it) and refYaw catches up to the current view, so the stick always
-// means "that way on the screen right now". Dragging the aim pad rotates refYaw along with the view.
+// means "that way on the screen right now". While the aim pad is held, movement and aim are separate: the pad turns
+// only the view and sight (refYaw stays put, so the chicken keeps running the same way), and the sight stops following
+// the stick, so you can run one way and shoot another. Let go of the pad and the sight follows the stick again.
 const stick = { x: 0, y: 0, id: null }; let lookId = null, lookX = 0, lookY = 0, dragLook = false, refYaw = null, stickAng = null, padSwipe = 0;
 addEventListener('keydown', e => {
   if (!started || ending) return;
@@ -937,7 +939,7 @@ addEventListener('pointermove', e => {
   if (e.pointerId === lookId && !bust && !paused) {
     const dx = e.clientX - lookX, dy = e.clientY - lookY;
     if (lock) { padSwipe += dx; if (Math.abs(padSwipe) > 60) { switchLock(Math.sign(padSwipe)); padSwipe = 0; } }
-    else { yaw -= dx * 0.006; if (refYaw != null) refYaw -= dx * 0.006; pitch = clamp(pitch + dy * 0.005, PITCH_MIN, 1.2); }
+    else { yaw -= dx * 0.006; pitch = clamp(pitch + dy * 0.005, PITCH_MIN, 1.2); } // aim only; the run direction (refYaw) stays
   }
   if (e.pointerId === lookId) { lookX = e.clientX; lookY = e.clientY; }
   if (e.pointerId === stick.id) moveStick(e);
@@ -1208,7 +1210,7 @@ function updatePlayer(dt) {
     if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
     sx = stick.x; sz = -stick.y;
   }
-  if (stick.id != null && !lock) { // re-read the stick against the current view whenever the thumb changes direction
+  if (stick.id != null && !lock && lookId == null) { // re-read the stick against the current view whenever the thumb changes direction (not while aiming with the pad)
     const sm = Math.hypot(sx, sz);
     if (sm < 0.2) { refYaw = yaw; stickAng = null; }
     else if (sm > 0.35) { const a = Math.atan2(sx, sz); if (stickAng == null) stickAng = a; else if (Math.abs(angDiff(a, stickAng)) > 0.6) { refYaw = yaw; stickAng = a; } }
@@ -1220,7 +1222,7 @@ function updatePlayer(dt) {
   const il = Math.hypot(mx, mz); if (il > 1) { mx /= il; mz /= il; }
   // phones: the sight follows the chicken. Push the stick any way (back included) and the camera, the crosshair and the
   // laser swing around to face that way. With LOCK on, the lock owns the view instead and the chicken can strafe/back up.
-  if (stick.id != null && !lock && started && !standoff && !bust && Math.hypot(sx, sz) > 0.2)
+  if (stick.id != null && !lock && lookId == null && started && !standoff && !bust && Math.hypot(sx, sz) > 0.2)
     yaw = turnTo(yaw, Math.atan2(mx, mz), dt * STICK_FOLLOW);
   const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.95;
   const speed = rex ? (sprint ? 15 : 10) : riding ? (sprint ? 16 : 11) : (sprint ? 8 : 5);

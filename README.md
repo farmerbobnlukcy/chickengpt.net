@@ -64,7 +64,9 @@ Phones and tablets play in landscape only: Play goes fullscreen and asks for a l
 holding the device in portrait shows a "turn your phone sideways" screen that pauses the game (sim, sound, touches)
 until it is rotated back. Controls: the left thumbstick walks and the camera/sight swings to face where the chicken is
 going (pull back and it turns around instead of walking backward). The dashed AIM PAD on the right is a drag area
-(not a second stick) for aiming. LOCK (Q on desktop) is aim assist: it locks the sight on the centered target so the
+(not a second stick) for aiming, separate from walking: while a finger is on the pad, the chicken keeps running the way
+the stick points and the sight goes wherever the pad aims, so you can run one way and shoot another (let go of the pad
+and the sight follows the stick again). LOCK (Q on desktop) is aim assist: it locks the sight on the centered target so the
 chicken can run any direction, even away, and keep lasering it; swipe the pad to switch targets, tap LOCK to let go.
 The lock hops to a nearby target when its target dies or leaves range, and never picks the black cat, dogs, the
 chicken army or the guy holding a chicken. The code is in `game.js` under "LOCK (aim assist)" and "landscape only".
