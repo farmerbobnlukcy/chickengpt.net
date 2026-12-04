@@ -956,8 +956,11 @@ const endPtr = e => { if (e.pointerId === lookId) lookId = null; if (e.pointerId
 addEventListener('pointerup', endPtr); addEventListener('pointercancel', endPtr);
 function moveStick(e) {
   const r = $('stick').getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-  const d = Math.hypot(dx, dy), m = 45; if (d > m) { dx *= m / d; dy *= m / d; }
-  stick.x = dx / m; stick.y = dy / m; $('knob').style.transform = `translate(${dx}px,${dy}px)`;
+  const d = Math.hypot(dx, dy), m = 45;
+  if (d > m) { dx *= m / d; dy *= m / d; }
+  const strength = Math.pow(clamp((d - 5) / (m - 5), 0, 1), 1.5);
+  stick.x = d ? dx * strength / Math.min(d, m) : 0;
+  stick.y = d ? dy * strength / Math.min(d, m) : 0; $('knob').style.transform = `translate(${dx}px,${dy}px)`;
 }
 $('stick').addEventListener('pointerdown', e => { e.preventDefault(); if (paused) return; stick.id = e.pointerId; refYaw = yaw; moveStick(e); });
 function holdBtn(id, down, up) {
@@ -1038,7 +1041,7 @@ function updateAct(dt) {
   const h = $('hint'); if (h.textContent !== hint) { h.textContent = hint; h.style.display = hint ? 'block' : 'none'; }
 }
 
-// ---------- LOCK (aim assist) ----------
+// ---------- LOCK ----------
 // Tap LOCK (or Q) and the sight sticks to one target: the camera keeps it centered, the chicken's head stays on it,
 // and the laser goes straight to it, so you can run any direction (even away) and keep firing. Tap again to let go.
 // If the target dies, gets beamed up or runs out of range, the lock hops to the next one near it, or lets go.
@@ -1253,8 +1256,8 @@ function updatePlayer(dt) {
   // laser swing around to face that way. With LOCK on, the lock owns the view instead and the chicken can strafe/back up.
   if (stick.id != null && !lock && lookId == null && started && !standoff && !bust && Math.hypot(sx, sz) > 0.2)
     yaw = turnTo(yaw, Math.atan2(mx, mz), dt * STICK_FOLLOW);
-  const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.95;
-  const baseSpeed = rex ? (sprint ? 15 : 10) : riding ? (sprint ? 16 : 11) : (sprint ? 8 : 5);
+  const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : clamp((Math.hypot(stick.x, stick.y) - 0.8) / 0.2, 0, 1);
+  const baseSpeed = rex ? 10 + sprint * 5 : riding ? 11 + sprint * 5 : 5 + sprint * 3;
   const speed = baseSpeed * (stick.id != null || (isTouch && controls.tiltWalk && motionIsRecent()) ? controls.moveSensitivity / 100 : 1);
   const k = 1 - Math.exp(-dt * (standoff ? 1.6 : player.onGround ? 10 : 2.5)); // the standoff brakes slowly
   if (player.knockCD > 0) player.knockCD -= dt;
@@ -1709,7 +1712,7 @@ function updateRockets(dt) {
 // the song stops; chicken = poof + D.chicken.steveBust; T-Rex = the scripted scene below (SV.sceneTime, input locked):
 //   turn -> fire (he's cooked, burning) -> walk up -> eat (lift into the jaw, chomp) + D.chicken.steveEat -> after
 // On the song's last beat Steve may take a nearby town chicken to his furnace.
-// D.steve.lavaOver) and game over. The bust machinery is also used by the guy holding a chicken (B.hold).
+// The bust machinery is also used by the guy holding a chicken (B.hold).
 // endBust() always unlocks: it runs at sceneTime, on any error, on game over and on restart.
 const SV = ENTITIES.steve;
 let bust = null;
