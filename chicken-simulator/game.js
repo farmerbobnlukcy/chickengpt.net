@@ -1983,8 +1983,7 @@ let ending = null, round = 1;
 function triggerHannah(cat) {
   if (ending) return;
   endBust();
-  try { sfx.heKnew(); } catch (err) { console.error(err); } // "at this moment he knew he messed up"
-  ending = { phase: 'enter', t: 0, cat, ph: 0, quipT: 1.5, quips: 0 };
+  ending = { phase: 'strike', t: 0, cat, ph: 0 };
   mouseFire = touchFire = false; keys.clear(); actHeld = false; sfx.laser(false, false);
   if (player.riding) dismount();
   if (player.isRex) { player.isRex = false; player.r = 0.45; player.rexT = 0; stats.charge = 0; player.chicken.visible = true; player.rex.visible = false; }
@@ -1993,21 +1992,31 @@ function triggerHannah(cat) {
   cat.state = 'held'; cat.heading = Math.atan2(player.pos.x - cat.pos.x, player.pos.z - cat.pos.z); cat.obj.rotation.y = cat.heading;
   const C = ENTITIES.hannah, h = C.make(); h.rotation.order = 'YXZ'; h.scale.setScalar(C.scale || 1);
   // she walks in from in front of the camera, so you watch her come
-  const start = new THREE.Vector3(player.pos.x + Math.sin(yaw) * 12, 0, player.pos.z + Math.cos(yaw) * 12); collide(start, 0.4, 0);
-  h.position.copy(start); h.rotation.y = Math.atan2(player.pos.x - start.x, player.pos.z - start.z); scene.add(h); ending.h = h;
-  ending.tag = popup(C.name, null, 'tag', 9999, { v: h.position, dy: 2.75 }); ending.tag.keep = true;
-  popup(line(D.blackcat.lasered), center(cat).add(new THREE.Vector3(0, 0.8, 0)), 'say', 2); sfx.meow();
-  popup(line(D.hannah.spotted), null, 'say hannah', 2.2, { v: h.position, dy: 3.2 });
-  toast('UH OH...', 1.8);
+  const start = new THREE.Vector3(player.pos.x + Math.sin(yaw) * 7, 0, player.pos.z + Math.cos(yaw) * 7);
+  collide(start, 0.4, 0);
+  h.position.copy(start); h.visible = false;
+  h.rotation.y = Math.atan2(player.pos.x - start.x, player.pos.z - start.z);
+  scene.add(h); ending.h = h;
+  const points = [start.clone()];
+  for (let y = 2; y <= 14; y += 2) points.push(start.clone().add(new THREE.Vector3(rand(-0.5, 0.5), y, rand(-0.5, 0.5))));
+  ending.bolt = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0xdff6ff }));
+  scene.add(ending.bolt); flash(); shake = Math.max(shake, 0.65);
+  fxBurst(start.clone().add(new THREE.Vector3(0, 0.5, 0)), 22, 2, 0.9, 1.8);
   document.body.classList.add('ending'); $('hint').style.display = 'none';
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch (err) {}
+}
+function removeHannahBolt(ending) {
+  if (!ending?.bolt) return;
+  ending.bolt.removeFromParent();
+  ending.bolt.geometry.dispose(); ending.bolt.material.dispose();
+  ending.bolt = null;
 }
 function walk(P, ph, amt) { const a = Math.sin(ph) * amt; P.legL.rotation.x = a; P.legR.rotation.x = -a; P.armL.rotation.x = -a; P.armR.rotation.x = a; }
 function showGameOver(stage) {
   const go = $('gameover'); go.classList.add('show');
   if (HANNAH_WHO != null) $('goWho').textContent = HANNAH_WHO;
-  if (stage === 'arrive') { $('goWhy').hidden = true; $('goTitle').hidden = true; $('again').hidden = true; $('goCard').hidden = true; $('hannahSays').textContent = line(D.hannah.arrive); return; }
-  $('goTitle').hidden = false; $('hannahSays').textContent = line(D.hannah.gameOver);
+  if (stage === 'arrive') { $('goWhy').hidden = true; $('goTitle').hidden = true; $('again').hidden = true; $('goCard').hidden = true; $('hannahSays').textContent = D.hannah.callout; return; }
+  $('goTitle').hidden = false; $('hannahSays').textContent = D.hannah.callout;
   $('goWhy').textContent = 'You messed with Azriel.'; $('goWhy').hidden = false;
   $('goCard').innerHTML = `<b>ROUND ${round} SCORECARD</b><div>${cardMarkup()}<span>Score</span><b>${stats.score.toLocaleString()}</b></div>`; $('goCard').hidden = false;
   sfx.gameover();
@@ -2024,12 +2033,26 @@ function updateEnding(dt) {
   if (ending.simple) { ending.t += dt; return; } // health / furnace game over: nothing to animate
   const E = ending, h = E.h, P = h.userData.parts, C = ENTITIES.hannah, ch = player.chicken; E.t += dt;
   pitch += (0.3 - pitch) * Math.min(1, dt * 3);
-  if (E.phase === 'enter') {
+  if (E.phase === 'strike') {
+    if (E.t >= 0.24) removeHannahBolt(E);
+    if (E.t < 0.85) return;
+    h.visible = true;
+    E.tag = popup(C.name, null, 'tag', 9999, { v: h.position, dy: 2.75 }); E.tag.keep = true;
+    E.phase = 'reveal'; E.t = 0;
+  } else if (E.phase === 'reveal') {
+    if (E.t < 0.65) return;
+    sfx.heKnew();
+    E.phase = 'sound'; E.t = 0;
+  } else if (E.phase === 'sound') {
+    if (E.t < 0.75) return;
+    showGameOver('arrive');
+    E.phase = 'enter'; E.t = 0;
+  } else if (E.phase === 'enter') {
     const dx = player.pos.x - h.position.x, dz = player.pos.z - h.position.z, d = Math.hypot(dx, dz);
     h.rotation.y = Math.atan2(dx, dz); ch.rotation.y = Math.atan2(-dx, -dz);
     if (d > 1.6) { const st = Math.min(d - 1.6, C.speed * dt); h.position.x += dx / d * st; h.position.z += dz / d * st; E.ph += dt * C.speed * 3; walk(P, E.ph, 0.6); }
     if (E.t > 6 && d > 1.6) h.position.set(player.pos.x - dx / d * 1.6, 0, player.pos.z - dz / d * 1.6);
-    if (d <= 1.65 || E.t > 6) { E.phase = 'confront'; E.t = 0; showGameOver('arrive'); popup(line(D.hannah.arrive), null, 'say hannah', C.confrontTime, { v: h.position, dy: 3.2 }); }
+    if (d <= 1.65 || E.t > 6) { E.phase = 'confront'; E.t = 0; }
   } else if (E.phase === 'confront') {
     // arms crossed... then one finger wagging at the chicken
     P.legL.rotation.x = P.legR.rotation.x = 0; P.armL.rotation.x = -0.6; P.armL.rotation.z = 0.9;
@@ -2047,7 +2070,6 @@ function updateEnding(dt) {
     h.position.x += Math.sin(h.rotation.y) * C.leaveSpeed * dt; h.position.z += Math.cos(h.rotation.y) * C.leaveSpeed * dt;
     collide(h.position, 0.4, 0); E.ph += dt * C.leaveSpeed * 3; walk(P, E.ph, 0.5); P.armL.rotation.x = -0.5;
     carryChicken(E);
-    if ((E.quipT -= dt) <= 0 && E.quips < 2) { E.quipT = 3.6; E.quips++; popup(line(D.hannah.quips), null, 'say hannah', 3.2, { v: h.position, dy: 3.2 }); }
     const cat = E.cat, rx = Math.cos(h.rotation.y), rz = -Math.sin(h.rotation.y);
     const tx = h.position.x + rx * 0.8 - Math.sin(h.rotation.y) * 0.3, tz = h.position.z + rz * 0.8 - Math.cos(h.rotation.y) * 0.3;
     const cdx = tx - cat.pos.x, cdz = tz - cat.pos.z, cd = Math.hypot(cdx, cdz), cs = Math.min(cd, 5 * dt);
@@ -2066,6 +2088,7 @@ function resetGame() {
   for (const L of loot) scene.remove(L.obj); loot.length = 0;
   for (const pp of poops) scene.remove(pp.obj); poops.length = 0; poopT = rand(...QUANTITIES.poop.every);
   chatterT = rand(9, 15); chickCD = 0; cardHTML = ''; joke = null; stopCadence(); sprintT = 0; cadenceCD = rand(20, 35);
+  removeHannahBolt(ending);
   if (ending && ending.h) scene.remove(ending.h); ending = null;
   removeTrain(false); trainWait = TQ.firstDelay;
   if (standoff) endStandoff(); standoffCD = 0; bust = null; resetHolder();
