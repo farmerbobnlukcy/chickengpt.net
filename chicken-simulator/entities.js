@@ -35,12 +35,12 @@ export const ENTITIES = {
   },
   cat: {
     name: 'Town Cat', type: 'npc',
-    look: 'Orange, grey, brown-tabby or white cat (never black: black cats are Asriel only)',
+    look: 'Orange, grey, brown-tabby or white cat (never black: black cats are Azriel only)',
     behavior: 'Wanders; flees the chicken. Lasered or caught by a dog of war: launched into the sky.',
     make: () => makeCat(choose([0xe08a2e, 0x777777, 0x8a6a4a, 0xf5f5f5])), r: 0.4, hp: 0.3, pts: 100, speed: 2.5,
   },
   blackcat: {
-    name: 'Asriel (black cat)', type: 'npc',
+    name: 'Azriel (black cat)', type: 'npc',
     look: 'Black cat with glowing yellow eyes and a purple collar',
     behavior: 'The ONLY cat in the game. Shows up about 2 minutes in. Keeps his distance (keepAway) and taunts the chicken. Cannot be hurt. Running into him or lasering him summons TheHannah: game over.',
     make: () => makeCat(0x141414, { eyes: 0xffd84a, collar: 0x8e44ad }), r: 0.4, hp: Infinity, pts: 0, speed: 1.6,
@@ -166,7 +166,7 @@ export const ENTITIES = {
   hannah: {
     name: 'ᛑᛗᛛ•𝓣𝓱𝓮 𝓗𝓪𝓷𝓷𝓪𝓱•|-/', type: 'boss', // shown on her name tag exactly like this (the owner's spelling)
     look: 'Cartoon girl with long dark hair and a dark purple-black outfit, same blocky style as the town',
-    behavior: 'Appears only when Asriel is lasered. Walks up, tells you off, GAME OVER, grabs the chicken and leaves with Asriel. Her lines are in dialogue.js (hannah).',
+    behavior: 'Appears only when Azriel is lasered. Walks up, tells you off, GAME OVER, grabs the chicken and leaves with Azriel. Her lines are in dialogue.js (hannah).',
     make: makeHannah, speed: 4.2, leaveSpeed: 2.6, scale: 1.12, confrontTime: 2.8, grabTime: 4.2, leaveTime: 10,
   },
   building: {

@@ -1963,7 +1963,7 @@ function showGameOver(stage) {
   if (HANNAH_WHO != null) $('goWho').textContent = HANNAH_WHO;
   if (stage === 'arrive') { $('goWhy').hidden = true; $('goTitle').hidden = true; $('again').hidden = true; $('goCard').hidden = true; $('hannahSays').textContent = line(D.hannah.arrive); return; }
   $('goTitle').hidden = false; $('hannahSays').textContent = line(D.hannah.gameOver);
-  $('goWhy').textContent = 'You messed with Asriel.'; $('goWhy').hidden = false;
+  $('goWhy').textContent = 'You messed with Azriel.'; $('goWhy').hidden = false;
   $('goCard').innerHTML = `<b>ROUND ${round} SCORECARD</b><div>${cardMarkup()}<span>Score</span><b>${stats.score.toLocaleString()}</b></div>`; $('goCard').hidden = false;
   sfx.gameover();
 }

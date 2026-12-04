@@ -171,15 +171,15 @@ export const DIALOGUE = {
 
   // ---- TheHannah (only shows up if you laser Asriel, the black cat) ----
   hannah: {
-    spotted: 'ASRIEL?!',                                           // she sees what you did
+    spotted: 'AZRIEL?!',                                           // she sees what you did
     arrive: 'Oh, you done messing with the wrong cat, pal.',      // she walks up to you, then GAME OVER
-    gameOver: "Damn chickens. Where the hell's Sandwich? I can't believe he put me in this damn thing too. Come on, Asriel, we gotta go.", // said while she grabs you and leaves
+    gameOver: "Damn chickens. Where the hell's Sandwich? I can't believe he put me in this damn thing too. Come on, Azriel, we gotta go.", // said while she grabs you and leaves
     // extra quips while she walks off (never replaces the two lines above)
     quips: [
       "I can't believe I have to do this on my day off.",
       "Don't get him started about the chicken conspiracy.",
       "I can't believe he gave a chicken laser eyes.",
-      "Asriel, don't look at it. It's not worth it.",
+      "Azriel, don't look at it. It's not worth it.",
       'And SOMEBODY is cleaning up this poop.',
     ],
   },
