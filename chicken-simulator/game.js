@@ -283,7 +283,7 @@ function renderObj() {
   if (!allDone && OBJ.every(o => stats[o.k] >= o.n)) { allDone = true; toast('TOWN CONQUERED', 3); sfx.ding(); }
 }
 // on-screen scorecard (and the same numbers on the game-over screen)
-const CARD = [['roasted', 'Roasted'], ['loot', 'Loot'], ['abducted', 'Rescued'], ['popcorn', 'Popped'], ['derails', 'Trains'], ['bldg', 'Wrecked']];
+const CARD = [['roasted', 'Roasted'], ['loot', 'Loot'], ['abducted', 'Abducted'], ['popcorn', 'Popped'], ['derails', 'Trains'], ['bldg', 'Wrecked']];
 let cardHTML = '';
 function cardMarkup() { return CARD.map(([k, l]) => `<span>${l}</span><b data-k="${k}">${stats[k].toLocaleString()}</b>`).join(''); }
 function renderCard() { const h = cardMarkup(); if (h !== cardHTML) { cardHTML = h; $('card').innerHTML = h; } }
@@ -813,7 +813,7 @@ function updateMinion(e, dt, pd, c) {
     if (e.atkCD <= 0) {
       e.atkCD = c.peckEvery; h.hp -= c.peck; stats.pecked++; sfx.cluck();
       burst(center(h), 3, [0xffffff, 0xd62020], { speed: 2, size: 0.08, life: 0.6 });
-      if (h.kind === 'human' && h.state === 'ok') { h.state = 'panic'; h.st = 3; }
+      if (h.kind === 'human' && h.state === 'ok') { h.state = 'ok'; }
       if (Math.random() < 0.08) sayAt(e, line(D.minion.attack), 1.2);
       if (Math.random() < 0.06 && h.kind !== 'bob') sayAt(h, line(D.human.pecked));
       if (h.hp <= 0) kill(h, 'peck');
@@ -919,7 +919,6 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') jumpQueued = true;
   if (e.code === 'KeyE') actHeld = true;
   if (e.code === 'KeyT') tryRex();
-  if (e.code === 'KeyL') callLucky();
   if (e.code === 'KeyC') cornStrike();
   if (e.code === 'KeyP' && !player.isRex) dropPoop();
   if (e.code === 'KeyQ') toggleLock();
@@ -977,7 +976,6 @@ function powerBtn(id, fn) {
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.blur(); if (started && !ending && !bust) fn(); });
   b.addEventListener('click', e => { if (e.detail === 0 && started && !ending && !bust) fn(); });
 }
-powerBtn('bMercy', () => callLucky());
 powerBtn('bCorn', () => cornStrike());
 $('again').addEventListener('click', () => resetGame());
 $('play').addEventListener('click', () => {
@@ -1346,52 +1344,33 @@ function respawn(dt) {
   }
 }
 
-// ---------- Lucky: the humans' rescuer ----------
-// Every LC.visitEvery seconds he flies in and beams up to LC.perVisit humans near the chicken (out of the game).
-// While he's working he zaps the chicken with his stop-motion ray (frozen LC.freezeTime s, no damage).
-// MERCY: near or aiming at a human, the chicken gets "Do you feel sorry for this human?" YES (L / button) calls him for that one.
-// He can be shot down ONCE per game (LC.hp seconds of laser); then he's gone until the next game.
+// ---------- Lucky: one abduction visit for each farm animal type ----------
 const beamGeo2 = new THREE.ConeGeometry(1, 1, 24, 1, true); beamGeo2.translate(0, -0.5, 0);
 const beamMat2 = new THREE.MeshBasicMaterial({ color: 0x9dff6a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 const tractor = new THREE.Mesh(beamGeo2, beamMat2); tractor.visible = false; scene.add(tractor);
 const rayMat = new THREE.MeshBasicMaterial({ color: 0x8ff3ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
 const rayMesh = new THREE.Mesh(beamGeo, rayMat); rayMesh.visible = false; scene.add(rayMesh);
 const LC = ENTITIES.lucky;
+const luckyAnimals = ['cow', 'dog', 'chicken'];
 let lucky = null, luckyGone = false, luckyT = LC.firstVisit, luckyHp = LC.hp;
-const rescuable = e => e.type === 'human' && e.kind !== 'bob' && e.alive && !e.remove && e.state !== 'abducted' && e.state !== 'held';
+const luckyVisits = new Set();
 function luckyTarget() {
-  let best = null, bd = LC.range;
-  for (const e of entities) if (rescuable(e) && !e.claimed) { const d = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z); if (d < bd) { bd = d; best = e; } }
+  let best = null, distance = LC.range;
+  for (const e of entities) {
+    if (!luckyAnimals.includes(e.type) || luckyVisits.has(e.type) || !e.alive || e.remove || e === player.riding || e.state !== 'ok') continue;
+    const d = flatD(e);
+    if (d >= distance) continue;
+    best = e; distance = d;
+  }
   return best;
 }
-// the human the mercy prompt is about: the one you're aiming at (within 30), else the nearest within LC.mercyRange
-function mercyTarget() {
-  if (aimed && rescuable(aimed) && !aimed.claimed && Math.hypot(aimed.pos.x - player.pos.x, aimed.pos.z - player.pos.z) < 30) return aimed;
-  let best = null, bd = LC.mercyRange;
-  for (const e of entities) if (rescuable(e) && !e.claimed) { const d = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z); if (d < bd) { bd = d; best = e; } }
-  return best;
-}
-function luckyArrive(tgt, mercy) {
+function luckyArrive(tgt) {
   const obj = LC.make();
   obj.position.set(player.pos.x + Math.sin(yaw) * 60 + rand(-15, 15), 34, player.pos.z + Math.cos(yaw) * 60 + rand(-15, 15));
-  scene.add(obj); tgt.claimed = true;
-  lucky = { obj, tgt, phase: 'in', t: 0, left: mercy ? 1 : LC.perVisit, mercy, rayCD: rand(...LC.firstRay), rayT: 0, queue: null };
-  sfx.ufo(); toast(mercy ? 'LUCKY IS ON HIS WAY' : 'LUCKY IS RESCUING HUMANS!', 1.6);
-  if (!mercy) popup(line(D.lucky.rescue), obj.position.clone().add(new THREE.Vector3(0, 1.6, 0)), 'say', 2.6);
-}
-// "Do you feel sorry for this human?" YES: Lucky comes for that human
-function callLucky() {
-  if (!started || ending || bust) return false;
-  if (luckyGone) { toast('LUCKY IS GONE', 1); return false; }
-  const tgt = mercyTarget(); if (!tgt) { toast('NOBODY TO FEEL SORRY FOR', 1); return false; }
-  chickenSay('Yeah... I feel sorry for this one.', true, 1.8); tgt.claimed = true; tgt.mercy = true;
-  popup(line(D.lucky.mercyYes), tgt.pos.clone().add(new THREE.Vector3(0, 2.6, 0)), 'say', 2);
-  if (lucky && lucky.phase !== 'down' && lucky.phase !== 'out') {
-    if (lucky.phase === 'beam') lucky.queue = tgt; else { if (lucky.tgt) lucky.tgt.claimed = false; lucky.tgt = tgt; }
-    lucky.left = Math.max(lucky.left, 1) + (lucky.phase === 'beam' ? 1 : 0); return true;
-  }
-  if (lucky) { scene.remove(lucky.obj); lucky = null; tractor.visible = false; }
-  luckyArrive(tgt, true); return true;
+  scene.add(obj);
+  luckyVisits.add(tgt.type);
+  lucky = { obj, tgt, phase: 'in', t: 0, rayCD: rand(...LC.firstRay), rayT: 0 };
+  sfx.ufo(); toast('LUCKY IS ABDUCTING A ' + tgt.type.toUpperCase() + '!', 1.6);
 }
 function hitLucky(dmg) {
   if (!lucky || lucky.phase === 'down' || luckyGone) return;
@@ -1400,8 +1379,7 @@ function hitLucky(dmg) {
 }
 function shootDownLucky() {
   const L = lucky, o = L.obj; luckyGone = true;
-  if (L.phase === 'beam' && L.tgt && !L.tgt.remove) { const h = L.tgt; h.alive = true; h.state = 'panic'; h.st = 3; h.pos.y = 0; h.obj.scale.setScalar(1); h.obj.rotation.x = 0; }
-  for (const e of entities) e.claimed = false;
+  if (L.phase === 'beam' && L.tgt && !L.tgt.remove) { const h = L.tgt; h.alive = true; h.state = 'ok'; h.pos.y = 0; h.obj.scale.setScalar(1); h.obj.rotation.x = 0; }
   tractor.visible = false; rayMesh.visible = false;
   const away = Math.atan2(o.position.x - player.pos.x, o.position.z - player.pos.z);
   L.phase = 'down'; L.t = 0; L.vel = new THREE.Vector3(Math.sin(away) * 14, 3, Math.cos(away) * 14);
@@ -1414,7 +1392,11 @@ const hv = new THREE.Vector3();
 function updateLucky(dt) {
   if (!lucky) {
     tractor.visible = rayMesh.visible = false;
-    if (started && !ending && !luckyGone && (luckyT -= dt) <= 0) { luckyT = LC.visitEvery; const t = luckyTarget(); if (t) luckyArrive(t, false); }
+    if (started && !ending && !luckyGone && luckyVisits.size < luckyAnimals.length && (luckyT -= dt) <= 0) {
+      const target = luckyTarget();
+      luckyT = target ? LC.visitEvery : 5;
+      if (target) luckyArrive(target);
+    }
     return;
   }
   const L = lucky, o = L.obj, P = o.userData.parts, C = LC; L.t += dt;
@@ -1441,11 +1423,9 @@ function updateLucky(dt) {
     rayMesh.position.copy(a); rayMesh.quaternion.setFromUnitVectors(UP, dir.normalize()); rayMesh.scale.set(0.12 + Math.random() * 0.08, len, 0.12 + Math.random() * 0.08);
     rayMesh.visible = Math.floor(L.t * 20) % 2 === 0; // stutters, stop-motion style
   } else rayMesh.visible = false;
-  const nextTarget = () => { if (L.queue && !L.queue.remove && L.queue.alive) { const q = L.queue; L.queue = null; return q; } return L.left > 0 && !L.mercy ? luckyTarget() : null; };
   if (L.phase === 'in') {
-    if (!L.tgt || !L.tgt.alive || L.tgt.remove) {
-      L.tgt = nextTarget(); if (L.tgt) L.tgt.claimed = true;
-      if (!L.tgt) { L.phase = 'out'; L.t = 0; popup(line(D.lucky.ranOff), o.position.clone().add(new THREE.Vector3(0, 1.6, 0)), 'say', 2.4); return; }
+    if (!L.tgt.alive || L.tgt.remove || L.tgt === player.riding || L.tgt.state !== 'ok') {
+      L.phase = 'out'; L.t = 0; return;
     }
     hv.set(L.tgt.pos.x, C.hover, L.tgt.pos.z);
     const d = o.position.distanceTo(hv);
@@ -1453,21 +1433,17 @@ function updateLucky(dt) {
     if (d < 0.35) {
       const h = L.tgt; h.alive = false; h.state = 'abducted'; h.obj.rotation.x = 0; h.huddle = false;
       L.phase = 'beam'; L.t = 0; tractor.visible = true; sfx.beam(); toast('BEAM ME UP!', 1.8);
-      popup(line(D.human.abducted), null, 'say beam', C.beamTime + 0.3, { v: h.pos, dy: 2.4 });
     }
   } else if (L.phase === 'beam') {
-    const h = L.tgt, k = Math.min(1, L.t / C.beamTime), HP = h.obj.userData.parts;
+    const h = L.tgt, k = Math.min(1, L.t / C.beamTime);
     h.pos.y = (1 - Math.cos(Math.PI * k)) / 2 * (C.hover - 1.2);
     h.obj.rotation.y += dt * 5; h.obj.scale.setScalar(1 - 0.65 * k);
-    HP.armL.rotation.x = HP.armR.rotation.x = -2.9; HP.legL.rotation.x = Math.sin(L.t * 14) * 0.6; HP.legR.rotation.x = -HP.legL.rotation.x;
     tractor.position.set(o.position.x, o.position.y - 0.4, o.position.z);
     tractor.scale.set(1.9, o.position.y - 0.4, 1.9); beamMat2.opacity = 0.28 + 0.12 * Math.sin(L.t * 20);
     if (Math.random() < dt * 25) burst(new THREE.Vector3(o.position.x + rand(-1, 1), rand(0.2, C.hover - 1), o.position.z + rand(-1, 1)), 1, [0x9dff6a, 0xffffff], { g: -4, speed: 0.8, life: 0.9, size: 0.1 });
-    if (k >= 1) { // rescued: out of the game, no points for the chicken
-      h.remove = true; tractor.visible = false; sfx.ding(); stats.abducted++; L.left--;
-      popup(line(D.lucky.thanks), o.position.clone().add(new THREE.Vector3(0, 1.6, 0)), 'say', 2.2);
-      L.tgt = nextTarget(); L.t = 0;
-      if (L.tgt) { L.tgt.claimed = true; L.phase = 'in'; } else L.phase = 'out';
+    if (k >= 1) {
+      h.remove = true; tractor.visible = false; sfx.ding(); stats.abducted++;
+      L.phase = 'out'; L.t = 0;
     }
   } else {
     o.position.y += dt * (6 + L.t * 25); o.position.x += Math.sin(o.rotation.y) * dt * 6;
@@ -2059,7 +2035,7 @@ function resetGame() {
   endSteveFight(false); sfx.stopLava(); steveT = QUANTITIES.steve.firstDelay; steveSpawned = false;
   for (const m of captureProps) scene.remove(m); captureProps.length = 0;
   for (const f of forks) scene.remove(f.m); forks.length = 0;
-  luckyGone = false; luckyT = LC.firstVisit; luckyHp = LC.hp; rayMesh.visible = false; cowSayT = -1;
+  luckyVisits.clear(); luckyGone = false; luckyT = LC.firstVisit; luckyHp = LC.hp; rayMesh.visible = false; cowSayT = -1;
   restoreBuildings(); $('goWhy').hidden = true; if (HANNAH_WHO != null) $('goWho').textContent = HANNAH_WHO; for (const r of rockets) scene.remove(r.m); rockets.length = 0;
   for (const k of Object.keys(stats)) if (k !== 'errors') stats[k] = 0;
   allDone = false; objHTML = '';
@@ -2076,14 +2052,12 @@ function resetGame() {
   toast('ROUND ' + round + ': CAUSE CHAOS', 1.6); sfx.cluck();
 }
 let clock = performance.now(), hudScore = -1, simT = 0;
-// health bar + the mercy prompt ("Do you feel sorry for this human?")
-let hudHp = -1, mercyNow = null;
+// Health bar
+let hudHp = -1;
 function updateHud() {
   const hp = Math.round(player.hp);
   if (hp !== hudHp) { hudHp = hp; $('hpFill').style.width = (player.hp / ENTITIES.player.hp * 100).toFixed(1) + '%'; $('hpNum').textContent = hp; $('hpBox').classList.toggle('low', hp <= 30); }
   $('hpBox').classList.toggle('frozen', player.frozenT > 0);
-  mercyNow = started && !ending && !bust && !standoff && !luckyGone && !player.isRex ? mercyTarget() : null;
-  const m = $('mercy'); if (m.hidden === !!mercyNow) m.hidden = !mercyNow;
 }
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - clock) / 1000)); clock = now;
@@ -2136,7 +2110,7 @@ window.__chicken = {
   get card() { return Object.fromEntries(CARD.map(([k]) => [k, stats[k]])); },
   spawnAt(kind, x, z) { return spawn(kind, new THREE.Vector3(x, 0, z)); },
   get hannahObj() { return ending && ending.h; },
-  lucky: () => callLucky(), corn: () => cornStrike(), restart: () => resetGame(), hannah: c => triggerHannah(c),
+  corn: () => cornStrike(), restart: () => resetGame(), hannah: c => triggerHannah(c),
   get luckyState() { return lucky ? { phase: lucky.phase, target: lucky.tgt && lucky.tgt.type } : null; },
   get cornState() { return { queued: cornQueue.length, falling: cobs.length }; },
   get ending() { return ending ? { phase: ending.phase, t: ending.t } : null; },
@@ -2155,8 +2129,8 @@ window.__chicken = {
   get paused() { return paused; }, get pitch() { return pitch; }, get aimed() { return aimed; },
   get health() { return { hp: player.hp, frozen: player.frozenT }; }, hurt: n => hurtChicken(n), freeze: () => freezeChicken(),
   get buildings() { return blds.map(b => ({ name: b.name, hp: b.hp, dead: b.dead, falling: b.fall >= 0, x: b.x, z: b.z, h: b.h, w: b.w, d: b.d })); },
-  get luckyInfo() { return { gone: luckyGone, hp: luckyHp, timer: luckyT, phase: lucky ? lucky.phase : null, mercy: lucky ? lucky.mercy : null, pos: lucky ? lucky.obj.position.toArray() : null, tgt: lucky && lucky.tgt ? lucky.tgt.kind : null }; },
-  luckyVisit() { luckyT = 0; }, mercy: () => callLucky(), get mercyShown() { return !$('mercy').hidden; },
+  get luckyInfo() { return { gone: luckyGone, hp: luckyHp, timer: luckyT, phase: lucky ? lucky.phase : null, visits: [...luckyVisits], pos: lucky ? lucky.obj.position.toArray() : null, tgt: lucky && lucky.tgt ? lucky.tgt.kind : null }; },
+  luckyVisit() { luckyT = 0; },
   get steveInfo() { return { spawned: steveSpawned, timer: steveT, fight: steveFight ? { t: steveFight.t, len: steveFight.len, snd: steveFight.snd } : null, capture: bust && bust.capture ? bust.phase : null }; },
   setSongLeft(sec) { if (steveFight) steveFight.t = steveFight.len - sec; },
   get forks() { return forks.length; }, get ended() { return ending ? { simple: ending.simple || null, phase: ending.phase } : null; },

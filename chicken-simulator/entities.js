@@ -158,10 +158,10 @@ export const ENTITIES = {
   lucky: {
     name: 'Lucky and his saucer', type: 'rescuer',
     look: 'Silver flying saucer with blinking rim lights, a glass bubble, and Lucky: a little green alien with antennae',
-    behavior: 'Unarmed rescuer on the humans\' side. Every visitEvery seconds he flies in and beams up to perVisit humans near the chicken, taking them out of the game. While he works he fires his stop-motion ray at the chicken: frozen for freezeTime seconds, no damage (Farmer Bob loves that). MERCY: near or aiming at a human, "Do you feel sorry for this human?" YES (L / the FEEL SORRY button) calls him to pull that human out. You can shoot him down ONCE per game (hp laser seconds): smoke, spiral, crash, pts; then he is gone for the rest of the game.',
+    behavior: 'Visits up to three times per game, once for each of cows, dogs and chickens. Fires his stop-motion ray while abducting animals. Can be shot down.',
     make: makeSaucer, speed: 30, hover: 8.5, beamTime: 2.6, range: 90, pts: 1500, hp: 1.5,
-    firstVisit: 45, visitEvery: 40, perVisit: 2,
-    freezeTime: 3, rayRange: 30, rayEvery: [7, 10], firstRay: [4, 6], mercyRange: 4.5,
+    firstVisit: 45, visitEvery: 40,
+    freezeTime: 3, rayRange: 30, rayEvery: [7, 10], firstRay: [4, 6],
   },
   hannah: {
     name: 'ᛑᛗᛛ•𝓣𝓱𝓮 𝓗𝓪𝓷𝓷𝓪𝓱•|-/', type: 'boss', // shown on her name tag exactly like this (the owner's spelling)

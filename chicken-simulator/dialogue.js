@@ -152,15 +152,8 @@ export const DIALOGUE = {
 
   // ---- Lucky, the little green alien ----
   lucky: {
-    // the choice the chicken gets near a human; YES calls Lucky to pull that human out
-    mercyAsk: 'Do you feel sorry for this human?',
-    mercyYes: ['Lucky: On my way!', 'Lucky: Hang on, buddy!'],
-    rescue: ['Lucky: Out of the way, chicken! Civilian coming through!', 'Lucky: Nobody gets roasted on my watch!'],
     ray: ['Lucky: Stop-motion ray! Freeze!', 'Lucky: Hold still a sec!', 'Lucky: Zzzap! You\'re a claymation now.'],
     shotDown: ["Lucky: Mayday! I'm unarmed!", 'Lucky: You shot a RESCUE SHIP?!'],
-    noHumans: "Lucky: Nobody left to beam up! Hang on, I'll go find more...",
-    ranOff: 'Lucky: Huh. They all ran off!',
-    thanks: ['Lucky: Got one out!', 'Lucky: You\'re safe now, buddy.', 'Lucky: Ooh, this one has a sandwich!'],
   },
 
   // ---- Corn Cannon Airstrike blast words ----
