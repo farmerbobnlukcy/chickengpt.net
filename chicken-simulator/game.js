@@ -1,3 +1,4 @@
+import { controls, tilt, motionIsRecent } from './controls.js';
 // Chicken Simulator - a Lotion Studios LLC chaos sandbox prototype.
 import * as THREE from './vendor/three.module.min.js';
 import { makeRex, makeBuilding, makeTree, makeDustPile, makeChicken, mat, makeCourthouse, makeStorefront, makeBandstand, makeStarFountain, makeBarnardStatue, makeAnnex, makePecan, makeRubble, makeThrownFork, makeFurnace, makeRotisserie } from './models.js';
@@ -900,9 +901,16 @@ const STICK_FOLLOW = 5.5; // rad/s the camera (and the sight) swings to face whe
 // means "that way on the screen right now". While the aim pad is held, movement and aim are separate: the pad turns
 // only the view and sight (refYaw stays put, so the chicken keeps running the same way), and the sight stops following
 // the stick, so you can run one way and shoot another. Let go of the pad and the sight follows the stick again.
-const stick = { x: 0, y: 0, id: null }; let lookId = null, lookX = 0, lookY = 0, dragLook = false, refYaw = null, stickAng = null, padSwipe = 0;
+const stick = { x: 0, y: 0, id: null }; let manualAimAt = -Infinity, lookId = null, lookX = 0, lookY = 0, dragLook = false, refYaw = null, stickAng = null, padSwipe = 0;
+const settingsDialog = $('settings');
+const settingsOpen = () => settingsDialog.open;
+const resetControlInput = () => {
+  keys.clear(); releaseStick(); lookId = null; mouseFire = touchFire = dragLook = actHeld = jumpQueued = false;
+};
+$('openSettings').addEventListener('click', () => { resetControlInput(); setAudioPaused(true); });
+settingsDialog.addEventListener('close', () => setAudioPaused(paused));
 addEventListener('keydown', e => {
-  if (!started || ending) return;
+  if (!started || ending || settingsOpen()) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
@@ -921,25 +929,25 @@ addEventListener('blur', () => { keys.clear(); mouseFire = false; touchFire = fa
 const canvas = $('c');
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
-  if (!started || isTouch) return;
+  if (!started || isTouch || settingsOpen()) return;
   if (document.pointerLockElement !== canvas) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {} }
   if (e.button === 0) mouseFire = true; dragLook = true;
 });
 addEventListener('mouseup', e => { if (e.button === 0) mouseFire = false; dragLook = false; });
 addEventListener('mousemove', e => {
-  if (!started || isTouch) return;
-  if (!bust && !lock && (document.pointerLockElement === canvas || dragLook)) { yaw -= e.movementX * 0.0025; pitch = clamp(pitch + e.movementY * 0.0025, PITCH_MIN, 1.2); }
+  if (!started || isTouch || settingsOpen()) return;
+  if (!bust && !lock && (document.pointerLockElement === canvas || dragLook)) { manualAimAt = performance.now(); const gain = controls.aimSensitivity * 0.000025; yaw -= e.movementX * gain; pitch = clamp(pitch + e.movementY * gain, PITCH_MIN, 1.2); }
 });
 // the aim pad (right side; dragging anywhere else off the stick works too): drag to aim. With LOCK on, a sideways swipe
 // hops the lock to the next target that way.
-const startLook = e => { if (e.pointerType !== 'touch' || !started || paused) return; lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY; padSwipe = 0; };
+const startLook = e => { if (e.pointerType !== 'touch' || !started || paused || settingsOpen()) return; lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY; padSwipe = 0; };
 canvas.addEventListener('pointerdown', startLook);
 $('pad').addEventListener('pointerdown', e => { e.preventDefault(); startLook(e); });
 addEventListener('pointermove', e => {
   if (e.pointerId === lookId && !bust && !paused) {
     const dx = e.clientX - lookX, dy = e.clientY - lookY;
     if (lock) { padSwipe += dx; if (Math.abs(padSwipe) > 60) { switchLock(Math.sign(padSwipe)); padSwipe = 0; } }
-    else { yaw -= dx * 0.006; pitch = clamp(pitch + dy * 0.005, PITCH_MIN, 1.2); } // aim only; the run direction (refYaw) stays
+    else { manualAimAt = performance.now(); const gain = controls.aimSensitivity / 100; yaw -= dx * 0.006 * gain; pitch = clamp(pitch + dy * 0.005 * gain, PITCH_MIN, 1.2); } // aim only; the run direction (refYaw) stays
   }
   if (e.pointerId === lookId) { lookX = e.clientX; lookY = e.clientY; }
   if (e.pointerId === stick.id) moveStick(e);
@@ -1078,6 +1086,25 @@ function updateLock(dt) {
   yaw = turnTo(yaw, Math.atan2(lock.pos.x - player.pos.x, lock.pos.z - player.pos.z), dt * 8);
   pitch += (clamp(pitch, 0.1, 0.45) - pitch) * Math.min(1, dt * 4); // a comfortable over-the-shoulder view
 }
+function updateAimAssist(dt) {
+  const manual = lookId != null || performance.now() - manualAimAt < 180;
+  if (!controls.aimAssist || !started || ending || lock || bust || standoff || !manual) return;
+  let target = null, score = 0.14;
+  const projected = new THREE.Vector3();
+  for (const e of entities) {
+    if (!lockable(e) || flatD(e) > 32) continue;
+    const point = center(e);
+    projected.copy(point).project(camera);
+    const distance = Math.hypot(projected.x, projected.y);
+    if (projected.z < -1 || projected.z > 1 || distance >= score || !clearShot(camera.position, point)) continue;
+    target = { x: projected.x, y: projected.y };
+    score = distance;
+  }
+  if (!target) return;
+  const pull = Math.min(0.06, dt * 0.6);
+  yaw -= target.x * pull;
+  pitch = clamp(pitch - target.y * pull, PITCH_MIN, 1.2);
+}
 function lockShot() { // the laser goes straight to the locked target, unless a wall is in the way
   const to = center(lock); ray.origin.copy(player.pos); ray.origin.y += player.isRex ? 5 : 1.1;
   ray.direction.copy(to).sub(ray.origin); let best = ray.direction.length(); ray.direction.normalize();
@@ -1109,7 +1136,7 @@ function checkOrientation() {
   if (portrait === paused) return;
   paused = portrait;
   if (paused) { releaseStick(); lookId = null; touchFire = mouseFire = false; actHeld = false; jumpQueued = false; keys.clear(); sfx.laser(false, false); }
-  setAudioPaused(paused);
+  setAudioPaused(paused || settingsOpen());
   clock = performance.now(); // no time jump on resume
 }
 addEventListener('resize', checkOrientation); addEventListener('orientationchange', checkOrientation);
@@ -1208,7 +1235,11 @@ function updatePlayer(dt) {
   if (started && !standoff && !bust && !frozen) {
     if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
-    sx = stick.x; sz = -stick.y;
+    const usingTilt = isTouch && motionIsRecent();
+    const walkTilt = usingTilt && controls.tiltWalk && stick.id == null;
+    sx = walkTilt && !controls.tiltTurn ? tilt.x : stick.x;
+    sz = walkTilt ? -tilt.y : -stick.y;
+    if (usingTilt && controls.tiltTurn && lookId == null && !lock) yaw -= tilt.x * dt * 1.5 * controls.aimSensitivity / 100;
   }
   if (stick.id != null && !lock && lookId == null) { // re-read the stick against the current view whenever the thumb changes direction (not while aiming with the pad)
     const sm = Math.hypot(sx, sz);
@@ -1225,7 +1256,8 @@ function updatePlayer(dt) {
   if (stick.id != null && !lock && lookId == null && started && !standoff && !bust && Math.hypot(sx, sz) > 0.2)
     yaw = turnTo(yaw, Math.atan2(mx, mz), dt * STICK_FOLLOW);
   const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.95;
-  const speed = rex ? (sprint ? 15 : 10) : riding ? (sprint ? 16 : 11) : (sprint ? 8 : 5);
+  const baseSpeed = rex ? (sprint ? 15 : 10) : riding ? (sprint ? 16 : 11) : (sprint ? 8 : 5);
+  const speed = baseSpeed * (stick.id != null || (isTouch && controls.tiltWalk && motionIsRecent()) ? controls.moveSensitivity / 100 : 1);
   const k = 1 - Math.exp(-dt * (standoff ? 1.6 : player.onGround ? 10 : 2.5)); // the standoff brakes slowly
   if (player.knockCD > 0) player.knockCD -= dt;
   if (player.knockCD <= 0.6) { player.vel.x += (mx * speed - player.vel.x) * k; player.vel.z += (mz * speed - player.vel.z) * k; }
@@ -2055,7 +2087,7 @@ function updateHud() {
 }
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - clock) / 1000)); clock = now;
-  try { if (!paused) update(dt); renderer.render(scene, camera); } catch (err) { stats.errors++; console.error(err); }
+  try { if (!paused && !settingsOpen()) update(dt); renderer.render(scene, camera); } catch (err) { stats.errors++; console.error(err); }
   requestAnimationFrame(frame);
 }
 function update(dt) {
@@ -2063,7 +2095,7 @@ function update(dt) {
     if (ending) updateEnding(dt); else updatePlayer(dt);
     for (const e of entities) if (e !== player.riding) updateEntity(e, dt);
     for (let i = entities.length - 1; i >= 0; i--) if (entities[i].remove) { scene.remove(entities[i].obj); entities.splice(i, 1); }
-    updateLock(dt); updateCamera(dt); updateLaser(dt); updateLockMark(); if (!ending && !bust) updateAct(dt); respawn(dt); updateLucky(dt); updateCorn(dt); updateTrain(dt); updateSteve(dt);
+    updateLock(dt); updateAimAssist(dt); updateCamera(dt); updateLaser(dt); updateLockMark(); if (!ending && !bust) updateAct(dt); respawn(dt); updateLucky(dt); updateCorn(dt); updateTrain(dt); updateSteve(dt);
     updateForks(dt); updateBuildings(dt); updateCowSay(dt); updateHud();
     updateLoot(dt); updatePoop(dt); updateChatter(dt); simT += dt;
     $('bCorn').classList.toggle('busy', cornBusy());
