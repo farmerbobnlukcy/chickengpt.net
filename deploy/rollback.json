@@ -1,0 +1,187 @@
+[
+  {
+    "id": "b5962639-851f-4c9a-9042-8b4a536a3063",
+    "source": "wrangler",
+    "strategy": "percentage",
+    "author_email": "lotionnetwork@gmail.com",
+    "annotations": {
+      "workers/message": "",
+      "workers/triggered_by": "deployment"
+    },
+    "versions": [
+      {
+        "version_id": "fb9202ed-e183-4677-89ac-ce524e4c870e",
+        "percentage": 100
+      }
+    ],
+    "created_on": "2026-11-26T21:42:26.006659Z"
+  },
+  {
+    "id": "cd5f17bb-b2da-4ca1-8bfe-b98312a095e5",
+    "source": "wrangler",
+    "strategy": "percentage",
+    "author_email": "lotionnetwork@gmail.com",
+    "annotations": {
+      "workers/message": "Blocky Steve lava chicken scene",
+      "workers/triggered_by": "deployment"
+    },
+    "versions": [
+      {
+        "version_id": "e155e679-796c-4b55-a693-bbf137fe6fc2",
+        "percentage": 100
+      }
+    ],
+    "created_on": "2026-11-28T23:05:33.146703Z"
+  },
+  {
+    "id": "270ba5a9-5671-4cb1-948c-908f2d8c2dbf",
+    "source": "wrangler",
+    "strategy": "percentage",
+    "author_email": "lotionnetwork@gmail.com",
+    "annotations": {
+      "workers/message": "90b9d6b",
+      "workers/triggered_by": "deployment"
+    },
+    "versions": [
+      {
+        "version_id": "33030069-b17c-429c-8c1c-a641af0ecb67",
+        "percentage": 100
+      }
+    ],
+    "created_on": "2026-11-29T00:54:27.970936Z"
+  },
+  {
+    "id": "d2a9a56d-3d78-4173-9a00-0ad5fc8fcd75",
+    "source": "wrangler",
+    "strategy": "percentage",
+    "author_email": "lotionnetwork@gmail.com",
+    "annotations": {
+      "workers/message": "1c1269b",
+      "workers/triggered_by": "deployment"
+    },
+    "versions": [
+      {
+        "version_id": "41637f2f-1048-4388-980f-8f9d870ace5f",
+        "percentage": 100
+      }
+    ],
+    "created_on": "2026-11-29T02:54:14.579838Z"
+  },
+  {
+    "id": "c1fcc51e-128a-47a4-bb2c-f7157581695a",
+    "source": "wrangler",
+    "strategy": "percentage",
+    "author_email": "lotionnetwork@gmail.com",
+    "annotations": {
+      "workers/message": "2519442",
+      "workers/triggered_by": "deployment"
+    },
+    "versions": [
+      {
+        "version_id": "5c2a9b6a-434d-479d-8e79-7073927e3572",
+        "percentage": 100
+      }
+    ],
+    "created_on": "2026-11-29T03:03:53.725224Z"
+  },
+  {
+    "id": "b601c223-e068-46bf-a7df-58d605ab5348",
+    "source": "wrangler",
+    "strategy": "percentage",
+    "author_email": "lotionnetwork@gmail.com",
+    "annotations": {
+      "workers/message": "697b133",
+      "workers/triggered_by": "deployment"
+    },
+    "versions": [
+      {
+        "version_id": "caf390b2-f364-44f6-ae38-2987345a81eb",
+        "percentage": 100
+      }
+    ],
+    "created_on": "2026-11-29T03:22:26.481037Z"
+  },
+  {
+    "id": "e0a9d830-42b5-4ce0-b024-7fc41329a538",
+    "source": "wrangler",
+    "strategy": "percentage",
+    "author_email": "lotionnetwork@gmail.com",
+    "annotations": {
+      "workers/message": "0733168",
+      "workers/triggered_by": "deployment"
+    },
+    "versions": [
+      {
+        "version_id": "68c2fc57-dbd1-434f-b140-98cca96ee3cc",
+        "percentage": 100
+      }
+    ],
+    "created_on": "2026-11-29T05:09:18.002055Z"
+  },
+  {
+    "id": "fac6924e-8009-4944-b1ee-7b7711188016",
+    "source": "wrangler",
+    "strategy": "percentage",
+    "author_email": "lotionnetwork@gmail.com",
+    "annotations": {
+      "workers/message": "",
+      "workers/triggered_by": "deployment"
+    },
+    "versions": [
+      {
+        "version_id": "2897a53a-c8f6-4459-b500-c98415ddd1b1",
+        "percentage": 100
+      }
+    ],
+    "created_on": "2026-11-30T18:27:40.151075Z"
+  },
+  {
+    "id": "fbc931e2-1cf9-4041-83cb-22ff514587a0",
+    "source": "wrangler",
+    "strategy": "percentage",
+    "author_email": "lotionnetwork@gmail.com",
+    "annotations": {
+      "workers/message": "",
+      "workers/triggered_by": "deployment"
+    },
+    "versions": [
+      {
+        "version_id": "a7b1f6ec-7854-4a65-88be-e45919b70942",
+        "percentage": 100
+      }
+    ],
+    "created_on": "2026-11-30T20:30:32.858088Z"
+  },
+  {
+    "id": "e94babfd-3d07-4eaa-bdea-9a61ee893ef0",
+    "source": "wrangler",
+    "strategy": "percentage",
+    "author_email": "lotionnetwork@gmail.com",
+    "annotations": {
+      "workers/message": "",
+      "workers/triggered_by": "deployment"
+    },
+    "versions": [
+      {
+        "version_id": "22f3e02c-fd8a-421f-8abc-25b871f6521e",
+        "percentage": 100
+      }
+    ],
+    "created_on": "2026-12-01T06:11:55.820276Z"
+  },
+  {
+    "id": "83880977-a64b-4708-a028-895491a2cb6a",
+    "source": "wrangler",
+    "created_on": "2026-12-04T05:26:21.635808Z",
+    "versions": [
+      {
+        "version_id": "d8d49535-b3ca-47df-967a-182bea8094e3",
+        "percentage": 100
+      }
+    ],
+    "annotations": {
+      "workers/message": "GitHub farmerbob/main 0ded9c960da221259178f577699caccacdb10810",
+      "workers/triggered_by": "deployment"
+    }
+  }
+]

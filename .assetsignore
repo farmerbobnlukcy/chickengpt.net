@@ -5,3 +5,6 @@ wrangler.toml
 node_modules/
 .wrangler/
 .dev.vars
+
+# keep operational deployment records out of the public site
+deploy/
