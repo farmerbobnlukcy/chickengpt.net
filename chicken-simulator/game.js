@@ -1090,7 +1090,7 @@ function updateLock(dt) {
 function updateAimAssist(dt) {
   const manual = lookId != null || performance.now() - manualAimAt < 180;
   if (!controls.aimAssist || !started || ending || lock || bust || standoff || !manual) return;
-  let target = null, score = 0.14;
+  let target = null, score = 0.2;
   const projected = new THREE.Vector3();
   for (const e of entities) {
     if (!lockable(e) || flatD(e) > 32) continue;
