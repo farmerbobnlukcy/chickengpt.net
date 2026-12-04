@@ -1645,7 +1645,7 @@ function updateStandoff(dt) {
       const front = train.x + train.dir * 2.9; S.aim.set(front, 1.6, TRK.z);
       if (train.dir * (player.pos.x - front) < 3) blowUpTrain(); // the rockets were late; the lasers finish it
     }
-    if (S.t > 1.3) { S.laser = false; S.phase = 'done'; S.t = 0; }
+    if (!train || train.state !== 'run' || S.t > 4) { S.laser = false; S.phase = 'done'; S.t = 0; }
   } else {
     S.wingAngle = 1.6 * Math.max(0, 1 - S.t / 1.2);
     if (S.t > 1.2) endStandoff();
