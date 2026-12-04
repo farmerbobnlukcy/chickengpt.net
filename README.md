@@ -63,7 +63,7 @@ lines there; game.js never hard-codes dialogue.
 Phones and tablets play in landscape only: Play goes fullscreen and asks for a landscape lock (Android Chrome), and
 holding the device in portrait shows a "turn your phone sideways" screen that pauses the game (sim, sound, touches)
 until it is rotated back. Controls: the left thumbstick walks and the camera/sight swings to face where the chicken is
-going (pull back and it turns around instead of walking backward). The dashed AIM PAD on the right is a drag area
+going (pull back and it turns around instead of walking backward). The right side is a drag area
 (not a second stick) for aiming, separate from walking: while a finger is on the pad, the chicken keeps running the way
 the stick points and the sight goes wherever the pad aims, so you can run one way and shoot another (let go of the pad
 and the sight follows the stick again). LOCK (Q on desktop) locks the sight on the centered target so the
