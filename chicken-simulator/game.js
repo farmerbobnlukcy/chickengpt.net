@@ -1295,7 +1295,11 @@ function updatePlayer(dt) {
     const a = Math.sin(player.phase) * Math.min(0.8, hs * 0.15);
     P.legL.rotation.x = a; P.legR.rotation.x = -a;
   }
-  if (P.wingL) { const f = player.onGround ? Math.sin(player.phase * 2) * 0.1 * Math.min(1, hs) : Math.sin(performance.now() / 50) * 0.9; P.wingL.rotation.z = -Math.abs(f) - 0.05; P.wingR.rotation.z = Math.abs(f) + 0.05; }
+  if (P.wingL) {
+    const flap = player.onGround ? Math.sin(player.phase * 2) * 0.1 * Math.min(1, hs) : Math.sin(performance.now() / 50) * 0.9;
+    const angle = standoff?.wingAngle ?? (-Math.abs(flap) - 0.05);
+    P.wingL.rotation.z = angle; P.wingR.rotation.z = -angle;
+  }
   if (rex) {
     P.tail.rotation.y = Math.sin(player.phase) * 0.25; P.armL.rotation.x = Math.sin(performance.now() / 120) * 0.4; P.armR.rotation.x = -P.armL.rotation.x;
     player.stepT += hs * dt; if (player.onGround && player.stepT > 3.2) { player.stepT = 0; sfx.stomp(); shake = Math.max(shake, 0.25); stompRing(); }
@@ -1602,6 +1606,7 @@ function standoffLine() {
   S.bubble = popup(L[S.lineI++ % L.length], null, 'say chick', 2.1, { v: player.pos, dy: 1.9 }); S.lineT = 2.1;
 }
 function endStandoff() {
+  for (const rack of standoff?.racks ?? []) rack.removeFromParent();
   if (standoff && standoff.bubble) standoff.bubble.life = 0;
   standoff = null; standoffCD = 25;
 }
@@ -1617,11 +1622,20 @@ function updateStandoff(dt) {
   } else if (S.phase === 'wait') {
     if (!train || train.state !== 'run') { endStandoff(); return; }
     const front = train.x + train.dir * 2.9;
-    if (train.dir * (player.pos.x - front) < 34) {
+    if (train.dir * (player.pos.x - front) < 70) {
+      S.phase = 'arm'; S.t = 0; S.wingAngle = -0.05;
+      S.racks = mountRockets();
+    }
+  } else if (S.phase === 'arm') {
+    if (!train || train.state !== 'run') { endStandoff(); return; }
+    const front = train.x + train.dir * 2.9;
+    const lift = Math.min(1, S.t / 1.4);
+    S.wingAngle = -0.05 + lift * lift * (3 - 2 * lift) * 1.65;
+    if (lift === 1) {
       S.phase = 'fire'; S.t = 0; S.laser = true; S.aim.set(front, 1.6, TRK.z);
       if (S.bubble) S.bubble.life = 0;
       S.bubble = popup(line(D.chicken.standoffFire), null, 'say chick', 1.8, { v: player.pos, dy: 1.9 });
-      launchRockets();
+      launchRockets(S);
     }
   } else if (S.phase === 'fire') {
     if (train && train.state === 'run') {
@@ -1629,18 +1643,36 @@ function updateStandoff(dt) {
       if (train.dir * (player.pos.x - front) < 3) blowUpTrain(); // the rockets were late; the lasers finish it
     }
     if (S.t > 1.3) { S.laser = false; S.phase = 'done'; S.t = 0; }
-  } else if (S.t > 1.2) endStandoff();
+  } else {
+    S.wingAngle = 1.6 * Math.max(0, 1 - S.t / 1.2);
+    if (S.t > 1.2) endStandoff();
+  }
 }
-function launchRockets() {
+function mountRockets() {
   const P = player.chicken.userData.parts;
-  [P.wingL, P.wingR].forEach((w, i) => {
-    const m = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 8), mat(0xdddddd)); m.add(body);
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.18, 8), mat(0xd62828)); nose.position.y = 0.34; m.add(nose);
-    const pos = w.getWorldPosition(new THREE.Vector3()); pos.y -= 0.15; m.position.copy(pos); scene.add(m);
-    rockets.push({ m, vel: new THREE.Vector3((i ? 1 : -1) * 2, 6, 0), t: 0 });
+  return [P.wingL, P.wingR].map((wing, i) => {
+    const rack = new THREE.Group();
+    rack.position.set(0, -0.24, 0);
+    const missile = new THREE.Group();
+    missile.rotation.x = Math.PI / 2;
+    missile.position.x = i ? 0.09 : -0.09;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 8), mat(0xdddddd));
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.18, 8), mat(0xd62828));
+    nose.position.y = 0.34;
+    missile.add(body, nose);
+    rack.add(missile);
+    wing.add(rack);
+    return rack;
   });
-  sfx.rocket();
+}
+function launchRockets(standoff) {
+  for (const rack of standoff.racks) {
+    const missile = rack.children[0];
+    scene.attach(missile);
+    rack.removeFromParent();
+    rockets.push({ m: missile, vel: new THREE.Vector3(0, -2.5, 0), t: 0 });
+  }
+  standoff.racks = [];
 }
 function blowUpTrain() {
   if (!train || train.state !== 'run') return;
@@ -1651,10 +1683,15 @@ function blowUpTrain() {
 function updateRockets(dt) {
   for (let i = rockets.length - 1; i >= 0; i--) {
     const r = rockets[i]; r.t += dt;
+    if (r.t < 0.25) {
+      r.m.position.addScaledVector(r.vel, dt);
+      continue;
+    }
+    if (!r.ignited) { r.ignited = true; sfx.rocket(); }
     const target = train ? new THREE.Vector3(train.x + train.dir * 2.9, 1.8, TRK.z) : r.m.position.clone().add(r.vel);
     const want = target.clone().sub(r.m.position); const d = want.length();
     want.normalize().multiplyScalar(20);
-    r.vel.lerp(want, Math.min(1, dt * (r.t < 0.25 ? 2 : 8)));
+    r.vel.lerp(want, Math.min(1, dt * 8));
     r.m.position.addScaledVector(r.vel, dt);
     r.m.quaternion.setFromUnitVectors(UP, r.vel.clone().normalize());
     if (Math.random() < 0.9) burst(r.m.position.clone(), 1, [0xffd000, 0xff7b00, 0xaaaaaa], { g: -1, speed: 1, life: 0.5, size: 0.15 });
