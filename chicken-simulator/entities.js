@@ -94,13 +94,13 @@ export const ENTITIES = {
   steve: {
     name: 'Blocky Steve', type: 'steve',
     look: 'Cube-headed block man: brown hair, teal shirt, blue pants, a simple pixel face',
-    behavior: 'Once per game. Shows up far away and wanders toward the chicken. Target him (laser) or let him get within engageRange: the lava chicken song starts and plays through while he chases you. Kill him first (hp, laser seconds) and the song stops: poof + D.chicken.steveBust, or as the T-Rex the cook/walk/eat scene + D.chicken.steveEat. Song ends first: he grabs the chicken, puts it in a furnace, a rotisserie chicken comes out and says D.steve.lavaOver: game over.',
+    behavior: 'Chases the player. Escape range resets his song timer. When the timer ends, Steve can grab and cook a nearby town chicken, then resume the chase.',
     make: makeSteve, r: 0.4, hp: Infinity, pts: 0, speed: 2.2,
     hp: 4,               // seconds of chicken laser to kill him (the T-Rex does 3x)
     engageRange: 16,     // he gets this close (in sight) and the song starts
     chaseSpeed: 3.1,     // how fast he chases during the song (the chicken walks 5, sprints 8)
     songFallback: 19,    // song length when the audio file can't play (muted / not loaded)
-    capture: { grab: 1.0, walk: 1.3, cook: 1.6, out: 2.6 }, // the furnace game over, in seconds
+    escapeRange: 24,     // beyond this distance winds down the song and resets the timer
     sceneTime: 4,        // the T-Rex kill scene: input is locked for exactly this long, then control comes back
     soundClip: 4,        // seconds of sounds/lava_chicken.* to play (the first 4 s), fading out at the end
     chicken: { turnTime: 0.6, laserTime: 1.3 },                             // then poof + D.chicken.steveBust, rest of the 4 s

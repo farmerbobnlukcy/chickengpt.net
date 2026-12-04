@@ -638,7 +638,7 @@ function updateEntity(e, dt) {
     case 'minion': s = updateMinion(e, dt, pd, c); break;
     case 'cow': s = updateCow(e, dt, pd, c); break;
     case 'steve': {
-      if (e.state === 'busted' && bust && bust.capture) return; // updateCapture drives him
+      if (steveCooking?.e === e) return; // The furnace sequence drives him.
       if (e.state === 'busted') { // frozen in the scene: faces the chicken, shakes while lasered
         e.heading = turnTo(e.heading, Math.atan2(-pdx, -pdz), dt * 6); e.obj.rotation.y = e.heading;
         const P = e.obj.userData.parts, z = bust && bust.laser;
@@ -725,11 +725,11 @@ function freezeChicken() {
   chickenSay(line(D.chicken.frozen), true); if (player.riding) dismount();
   return true;
 }
-// a plain game over (no TheHannah scene): health at zero, or Steve's furnace
+// A plain game over when health reaches zero.
 let HANNAH_WHO = null;
 function simpleGameOver(kind, who, says, why) {
   if (ending) return;
-  bust = null; if (steveFight) endSteveFight(false);
+  bust = null; finishSteveCooking(); if (steveFight) endSteveFight(false);
   ending = { phase: 'over', t: 0, simple: kind };
   mouseFire = touchFire = false; keys.clear(); actHeld = false; sfx.laser(false, false); sfx.stopLava();
   if (player.riding) dismount();
@@ -1708,7 +1708,7 @@ function updateRockets(dt) {
 // (sounds/lava_chicken.mp3, all of it) starts and he chases you. Kill him before it ends (SV.hp seconds of laser):
 // the song stops; chicken = poof + D.chicken.steveBust; T-Rex = the scripted scene below (SV.sceneTime, input locked):
 //   turn -> fire (he's cooked, burning) -> walk up -> eat (lift into the jaw, chomp) + D.chicken.steveEat -> after
-// The song ends first: the capture scene (grab -> walk to a furnace -> cook -> a rotisserie chicken comes out and says
+// On the song's last beat Steve may take a nearby town chicken to his furnace.
 // D.steve.lavaOver) and game over. The bust machinery is also used by the guy holding a chicken (B.hold).
 // endBust() always unlocks: it runs at sceneTime, on any error, on game over and on restart.
 const SV = ENTITIES.steve;
@@ -1784,18 +1784,17 @@ function eatSteve(e) {
 function endBust() {
   if (!bust) return;
   const B = bust; bust = null;
-  if (B.capture) { jumpQueued = false; return; } // the furnace scene ends in game over (or a restart clears it)
   try { if (B.e && B.e.state === 'busted' && !B.e.remove) (B.hold ? smokeHolder : poofSteve)(B.e); } catch (err) { console.error(err); }
   jumpQueued = false; chatterT = Math.max(chatterT, 8);
 }
 function steveLine(text, life) { chickCD = 1.4; return popup(text, null, 'say chick long', life, { v: player.pos, dy: player.isRex ? 6.5 : 1.9 }); } // wraps on narrow screens
 let steveT = QUANTITIES.steve.firstDelay, steveSpawned = false, steveFight = null;
-const captureProps = [];
+let steveCooking = null, steveFurnace = null, steveRotisserie = null;
 function startSteveSong(e) {
   if (steveFight || !started || ending || !e || !e.alive || e.state !== 'ok') return;
   let snd = null; try { snd = sfx.lavaChicken(Infinity); } catch (err) { console.error(err); }
   const len = snd === 'file' && sfx.lavaDuration ? sfx.lavaDuration : SV.songFallback;
-  steveFight = { e, t: 0, len, snd, loopT: 1.15 }; e.fight = true;
+  steveFight = { e, t: 0, len, snd, loopT: 1.15, escaped: false }; e.fight = true;
   toast('LA LA LA LAVA CHICKEN!', 2); chickenSay(line(D.chicken.steveSong), true, 2.4);
   $('lava').hidden = false; $('lavaT').textContent = Math.ceil(len);
 }
@@ -1811,6 +1810,7 @@ function steveHit(e, dmg) {
   if (e.hp <= 0) steveDown(e);
 }
 function steveDown(e) {
+  finishSteveCooking();
   endSteveFight(false); // the song stops (poofSteve / eatSteve add the record scratch)
   addScore(1500, center(e).add(new THREE.Vector3(0, 1.5, 0)), 'STEVE DOWN!', 'big');
   if (player.isRex) { startBust(e); return; } // the T-Rex scene: cooked, walked up to, eaten
@@ -1825,63 +1825,92 @@ function updateSteveFight(dt) {
       && clearShot(center(e), player.pos.clone().add(new THREE.Vector3(0, 0.8, 0)))) { startSteveSong(e); break; }
     return;
   }
-  if (!F.e.alive || F.e.remove) { endSteveFight(false); return; }
-  if (ending) return;
+  if (!F.e.alive || F.e.remove) { finishSteveCooking(); endSteveFight(false); return; }
+  if (ending) { finishSteveCooking(); endSteveFight(false); return; }
+  if (steveCooking) { updateSteveCooking(dt); return; }
+  const distance = flatD(F.e);
+  if (distance > SV.escapeRange && !F.escaped) {
+    F.escaped = true; F.t = 0; sfx.stopLava();
+    $('lavaT').textContent = Math.ceil(F.len);
+  }
+  if (F.escaped) {
+    if (distance > SV.engageRange) return;
+    F.escaped = false; restartSteveSong(F);
+  }
   F.t += dt; $('lavaT').textContent = Math.max(0, Math.ceil(F.len - F.t));
-  if (F.snd === 'synth' && (F.loopT -= dt) <= 0) { F.loopT = 1.15; try { sfx.lavaChicken(); } catch (err) {} } // the placeholder jingle, looped
-  if (F.t >= F.len && !bust) startCapture(F.e);
+  if (F.snd === 'synth' && (F.loopT -= dt) <= 0) { F.loopT = 1.15; sfx.lavaChicken(); }
+  if (F.t < F.len || bust || standoff) return;
+  if (!startSteveCooking(F.e)) restartSteveSong(F);
 }
-// the song ended first: Steve grabs the chicken, walks it to a furnace, and out comes a rotisserie chicken
-function startCapture(e) {
-  endSteveFight(false);
-  if (player.isRex) endRex(); if (player.riding) dismount(); player.frozenT = 0;
-  if (standoff) endStandoff();
-  e.state = 'busted'; e.obj.rotation.z = 0;
-  bust = { capture: true, phase: 'grab', t: 0, total: 0, e, face: yaw, laser: false, aim: center(e), rex: false, from: e.pos.clone() };
-  mouseFire = touchFire = false; toast('THE SONG ENDED...', 1.6);
+function restartSteveSong(fight) {
+  fight.t = 0; fight.loopT = 1.15;
+  fight.snd = sfx.lavaChicken(Infinity);
 }
-function updateCapture(B, dt) {
-  const e = B.e, C = SV.capture, ch = player.chicken, P = e.obj.userData.parts;
-  const hold = () => {
-    const fx = Math.sin(e.heading), fz = Math.cos(e.heading);
-    player.pos.x = e.pos.x + fx * 0.6; player.pos.z = e.pos.z + fz * 0.6; player.vel.set(0, 0, 0);
-    ch.position.set(player.pos.x, 0.95, player.pos.z); ch.rotation.set(0, e.heading, 0); P.armL.rotation.x = P.armR.rotation.x = -1.3;
+function startSteveCooking(steve) {
+  const nearby = entities.filter(e => e.kind === 'chicken' && e.alive && !e.remove && e.state === 'ok'
+    && flatD(e, steve.pos.x, steve.pos.z) < 12 && clearShot(center(steve), center(e)));
+  if (!nearby.length) return false;
+  if (!steveFurnace || flatD(steve, steveFurnace.position.x, steveFurnace.position.z) > 22) {
+    let site = null;
+    for (let i = 0; i < 12 && !site; i++) {
+      const angle = steve.heading + Math.PI + i * Math.PI / 6;
+      const point = new THREE.Vector3(steve.pos.x + Math.sin(angle) * 5, 0, steve.pos.z + Math.cos(angle) * 5);
+      if (!collide(point.clone(), 1.3, 0) && clearShot(center(steve), point.clone().setY(0.8))) site = point;
+    }
+    if (!site) return false;
+    steveFurnace?.removeFromParent();
+    steveFurnace = makeFurnace();
+    steveFurnace.position.copy(site);
+    steveFurnace.rotation.y = Math.atan2(steve.pos.x - site.x, steve.pos.z - site.z);
+    scene.add(steveFurnace);
+  }
+  const bird = nearby[Math.floor(Math.random() * nearby.length)];
+  steveCooking = { e: steve, bird, phase: 'grab', t: 0 };
+  sfx.stopLava();
+  return true;
+}
+function finishSteveCooking() {
+  if (steveCooking?.bird.state === 'held' && !steveCooking.bird.remove) {
+    const bird = steveCooking.bird;
+    bird.state = 'ok'; bird.pos.y = 0; bird.obj.visible = true;
+  }
+  steveCooking = null;
+}
+function updateSteveCooking(dt) {
+  const B = steveCooking, e = B.e, bird = B.bird, furnace = steveFurnace, parts = e.obj.userData.parts;
+  B.t += dt;
+  const step = (point, speed) => {
+    const moved = steer(e, point.x, point.z, speed, dt);
+    e.obj.rotation.y = e.heading; animLegs(e, moved, dt);
   };
-  const walkLegs = () => { const a = Math.sin(B.total * 12) * 0.6; P.legL.rotation.x = a; P.legR.rotation.x = -a; };
-  yaw = turnTo(yaw, B.face, dt * 2.5);
-  if (B.phase === 'grab') { // he walks right up and picks the chicken up
-    const k = Math.min(1, B.t / C.grab), dx = player.pos.x - B.from.x, dz = player.pos.z - B.from.z, d = Math.hypot(dx, dz) || 1, stop = Math.max(0, d - 0.6), sm = k * k * (3 - 2 * k);
-    e.heading = Math.atan2(dx, dz); e.pos.set(B.from.x + dx / d * stop * sm, 0, B.from.z + dz / d * stop * sm); walkLegs();
-    B.face = Math.atan2(e.pos.x - player.pos.x, e.pos.z - player.pos.z) + 0.6;
-    if (k >= 1) {
-      let at = null; // a clear spot for the furnace, 4.5 m away
-      for (let i = 0; i < 12 && !at; i++) { const a = e.heading + Math.PI + i * 0.52, p = new THREE.Vector3(e.pos.x + Math.sin(a) * 4.5, 0, e.pos.z + Math.cos(a) * 4.5); if (!collide(p.clone(), 1.2, 0)) at = p; }
-      at = at || new THREE.Vector3(e.pos.x + 4.5, 0, e.pos.z);
-      const f = makeFurnace(); f.position.copy(at); f.rotation.y = Math.atan2(e.pos.x - at.x, e.pos.z - at.z); scene.add(f); captureProps.push(f); B.furn = f;
-      const u = new THREE.Vector3(e.pos.x - at.x, 0, e.pos.z - at.z).normalize();
-      B.from = e.pos.clone(); B.to = at.clone().addScaledVector(u, 1.7); B.phase = 'walk'; B.t = 0;
-      sfx.cluck(); popup('BAWK?!', player.pos.clone().add(new THREE.Vector3(0, 2, 0)), 'red');
-    }
-  } else if (B.phase === 'walk') { // carries it to the furnace
-    const k = Math.min(1, B.t / C.walk), f = B.furn.position;
-    e.pos.lerpVectors(B.from, B.to, k); e.heading = Math.atan2(f.x - e.pos.x, f.z - e.pos.z); walkLegs(); hold();
-    B.face = Math.atan2(f.x - player.pos.x, f.z - player.pos.z) + 0.5;
-    if (k >= 1) { B.phase = 'cook'; B.t = 0; ch.visible = false; sfx.furnace(); fxBurst(f.clone().add(new THREE.Vector3(0, 0.6, 0)), 4, 6, 0.4); }
-  } else if (B.phase === 'cook') { // into the lava
-    const f = B.furn, lava = f.userData.parts.lava; lava.scale.y = 0.22 * (1.4 + Math.sin(B.t * 25) * 0.5);
-    P.armL.rotation.x = P.armR.rotation.x = 0;
-    if (Math.random() < dt * 10) fxSprite('smoke', f.position.clone().add(new THREE.Vector3(rand(-0.4, 0.4), 1.7, rand(-0.4, 0.4))), { size: 0.8, up: 1.6 });
-    if (Math.random() < dt * 12) fxSprite('fire', f.localToWorld(new THREE.Vector3(rand(-0.3, 0.3), 0.5, 0.9)), { size: 0.45 });
-    if (B.t >= C.cook) {
-      const r = makeRotisserie(); r.position.copy(f.localToWorld(new THREE.Vector3(0, 0, 0.9))); r.rotation.y = f.rotation.y + Math.PI / 2; scene.add(r); captureProps.push(r);
-      B.rot = r; B.rotFrom = r.position.clone(); B.rotTo = f.localToWorld(new THREE.Vector3(0, 0, 2.6)); B.phase = 'out'; B.t = 0; sfx.ding();
-      B.bubble = popup(D.steve.lavaOver, null, 'say chick long', C.out + 30, { v: r.position, dy: 1.9 });
-    }
-  } else if (B.phase === 'out') { // a little rotisserie chicken hops out and delivers the news
-    const k = Math.min(1, B.t / 0.6), r = B.rot;
-    r.position.lerpVectors(B.rotFrom, B.rotTo, k); r.position.y = Math.sin(k * Math.PI) * 0.7; r.userData.parts.bird.rotation.x += dt * 4;
-    B.face = Math.atan2(r.position.x - player.pos.x, r.position.z - player.pos.z);
-    if (B.t >= C.out) simpleGameOver('lava', 'Rotisserie Chicken', D.steve.lavaOver, 'The lava chicken song ended before you stopped Steve.');
+  if (B.t > 8 || bird.remove && B.phase !== 'cook' || !bird.alive && B.phase === 'grab'
+      || flatD(e) > SV.escapeRange) {
+    finishSteveCooking(); restartSteveSong(steveFight); return;
+  }
+  if (B.phase === 'grab') {
+    step(bird.pos, SV.chaseSpeed);
+    if (flatD(e, bird.pos.x, bird.pos.z) > 1) return;
+    bird.state = 'held';
+    B.phase = 'carry'; B.t = 0;
+    sfx.cluck();
+  } else if (B.phase === 'carry') {
+    const door = furnace.localToWorld(new THREE.Vector3(0, 0, 1.5));
+    step(door, 2.8);
+    bird.pos.set(e.pos.x + Math.sin(e.heading) * 0.6, 1, e.pos.z + Math.cos(e.heading) * 0.6);
+    bird.obj.rotation.y = e.heading;
+    parts.armL.rotation.x = parts.armR.rotation.x = -1.3;
+    if (flatD(e, door.x, door.z) > 0.55) return;
+    bird.remove = true; bird.obj.visible = false;
+    B.phase = 'cook'; B.t = 0;
+    parts.armL.rotation.x = parts.armR.rotation.x = 0;
+    sfx.furnace();
+    fxBurst(furnace.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 4, 6, 0.4);
+  } else if (B.t >= 1.6) {
+    steveRotisserie?.removeFromParent();
+    steveRotisserie = makeRotisserie();
+    steveRotisserie.position.copy(furnace.localToWorld(new THREE.Vector3(0, 0, 1.3)));
+    scene.add(steveRotisserie);
+    finishSteveCooking(); restartSteveSong(steveFight);
   }
 }
 function updateSteve(dt) {
@@ -1893,7 +1922,6 @@ function updateSteve(dt) {
       if (!bust) return;
     }
     const B = bust, e = B.e; B.t += dt; B.total += dt;
-    if (B.capture) { if (!ending) updateCapture(B, dt); return; }
     if (ending || B.total >= (B.hold ? HV.sceneTime : SV.sceneTime)) { endBust(); return; }
     if (B.rex && !player.isRex) B.rex = false; // T-Rex ran out some other way: finish as the chicken
     const T = B.hold ? HV : B.rex ? SV.rex : SV.chicken;
@@ -2030,7 +2058,7 @@ function carryChicken(E) {
   CP.legL.rotation.x = Math.sin(E.t * 16) * 0.7; CP.legR.rotation.x = -CP.legL.rotation.x;
 }
 function updateEnding(dt) {
-  if (ending.simple) { ending.t += dt; return; } // health / furnace game over: nothing to animate
+  if (ending.simple) { ending.t += dt; return; } // Health game over: nothing to animate
   const E = ending, h = E.h, P = h.userData.parts, C = ENTITIES.hannah, ch = player.chicken; E.t += dt;
   pitch += (0.3 - pitch) * Math.min(1, dt * 3);
   if (E.phase === 'strike') {
@@ -2093,7 +2121,9 @@ function resetGame() {
   removeTrain(false); trainWait = TQ.firstDelay;
   if (standoff) endStandoff(); standoffCD = 0; bust = null; resetHolder();
   endSteveFight(false); sfx.stopLava(); steveT = QUANTITIES.steve.firstDelay; steveSpawned = false;
-  for (const m of captureProps) scene.remove(m); captureProps.length = 0;
+  finishSteveCooking();
+  steveFurnace?.removeFromParent(); steveFurnace = null;
+  steveRotisserie?.removeFromParent(); steveRotisserie = null;
   for (const f of forks) scene.remove(f.m); forks.length = 0;
   luckyVisits.clear(); luckyGone = false; luckyT = LC.firstVisit; luckyHp = LC.hp; rayMesh.visible = false; cowSayT = -1;
   restoreBuildings(); $('goWhy').hidden = true; if (HANNAH_WHO != null) $('goWho').textContent = HANNAH_WHO; for (const r of rockets) scene.remove(r.m); rockets.length = 0;
@@ -2191,7 +2221,7 @@ window.__chicken = {
   get buildings() { return blds.map(b => ({ name: b.name, hp: b.hp, dead: b.dead, falling: b.fall >= 0, x: b.x, z: b.z, h: b.h, w: b.w, d: b.d })); },
   get luckyInfo() { return { gone: luckyGone, hp: luckyHp, timer: luckyT, phase: lucky ? lucky.phase : null, visits: [...luckyVisits], pos: lucky ? lucky.obj.position.toArray() : null, tgt: lucky && lucky.tgt ? lucky.tgt.kind : null }; },
   luckyVisit() { luckyT = 0; },
-  get steveInfo() { return { spawned: steveSpawned, timer: steveT, fight: steveFight ? { t: steveFight.t, len: steveFight.len, snd: steveFight.snd } : null, capture: bust && bust.capture ? bust.phase : null }; },
+  get steveInfo() { return { spawned: steveSpawned, timer: steveT, fight: steveFight ? { t: steveFight.t, len: steveFight.len, snd: steveFight.snd, escaped: steveFight.escaped } : null, cooking: steveCooking?.phase ?? null }; },
   setSongLeft(sec) { if (steveFight) steveFight.t = steveFight.len - sec; },
   get forks() { return forks.length; }, get ended() { return ending ? { simple: ending.simple || null, phase: ending.phase } : null; },
   get goText() { return { title: !$('goTitle').hidden, who: $('goWho').textContent, says: $('hannahSays').textContent, why: $('goWhy').hidden ? '' : $('goWhy').textContent }; },

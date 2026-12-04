@@ -138,11 +138,6 @@ export const DIALOGUE = {
   // ---- The chicken army (small AI chickens) ----
   minion: { attack: ["CHICKEN'S REVENGE!", 'Bawk! Carnage!', 'For the coop!', 'Peck peck PECK!'] },
 
-  // ---- Blocky Steve ----
-  steve: {
-    // the rotisserie chicken that comes out of his furnace when the song ends first
-    lavaOver: "Well, you've been converted to lava chicken. Game over.",
-  },
   blackcat: { idle: ['mrrp.', '...', 'purrrr.'], lasered: 'Mrrrow?!',
     // he stalks the chicken and tries to get himself lasered
     taunt: ['Nice feathers. Did they come with the bucket?', 'Go on. Zap me. I dare you.', 'You look like a nugget with ambition.',
