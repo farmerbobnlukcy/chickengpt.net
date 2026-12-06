@@ -1,0 +1,15 @@
+{
+  "name": "chickengpt-brain-preview",
+  "account_id": "4c69c392019bde0276fdec9eb2704579",
+  "compatibility_date": "2026-12-05",
+  "main": "src/worker.js",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "ai": { "binding": "AI" },
+  "durable_objects": {
+    "bindings": [{ "name": "COOP", "class_name": "Coop" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Coop"] }],
+  "observability": { "enabled": false }
+}

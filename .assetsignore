@@ -8,3 +8,6 @@ node_modules/
 
 # keep operational deployment records out of the public site
 deploy/
+
+# The brain has a separate preview Worker.
+brain-preview/
