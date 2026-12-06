@@ -12,8 +12,10 @@ function loadLava() {
 }
 
 // two more of the owner's clips: the train standoff song (a 6 s cut, 1:00-1:06) and the TheHannah sting
-const CLIPS = { train: new URL('./sounds/chicken_train.mp3', import.meta.url).href, knew: new URL('./sounds/he_knew.mp3', import.meta.url).href };
-const clipBuf = {}; let clipsTried = false;
+// plus Hannah's cameo (sounds/cameo_hannah_azriel.wav), played right after the sting when Azriel is lasered
+const CLIPS = { train: new URL('./sounds/chicken_train.mp3', import.meta.url).href, knew: new URL('./sounds/he_knew.mp3', import.meta.url).href,
+  cameo: new URL('./sounds/cameo_hannah_azriel.wav', import.meta.url).href };
+const clipBuf = {}, clipSrc = {}; let clipsTried = false;
 function loadClips() {
   if (clipsTried || !ctx) return; clipsTried = true;
   for (const [k, url] of Object.entries(CLIPS))
@@ -27,8 +29,10 @@ function playClip(k, vol = 1.4) { // returns the clip length in seconds, or 0 if
   s.buffer = buf; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.03);
   g.gain.setValueAtTime(vol, t + Math.max(0.05, buf.duration - 0.08)); g.gain.linearRampToValueAtTime(0.0001, t + buf.duration);
   s.connect(g); g.connect(master); s.start(t); s.stop(t + buf.duration + 0.02);
+  clipSrc[k] = s; s.onended = () => { if (clipSrc[k] === s) delete clipSrc[k]; };
   return buf.duration;
 }
+function stopClip(k) { const s = clipSrc[k]; delete clipSrc[k]; if (s) try { s.stop(); } catch (e) {} }
 
 export function initAudio() {
   try {
@@ -154,6 +158,10 @@ export const sfx = {
   trainSong() { return playClip('train', 1.3) || this.song(); },
   // TheHannah shows up: "at this moment he knew he messed up"
   heKnew() { return playClip('knew', 1.6); },
+  // ...then Hannah's cameo line (15 s). Returns its length, or 0 if it can't play.
+  hannahCameo() { return playClip('cameo', 1.4); },
+  stopCameo() { stopClip('cameo'); },
+  get cameoPlaying() { return !!clipSrc.cameo; },
   get clipsLoaded() { return Object.keys(clipBuf); },
   get lavaLoaded() { return !!lavaBuf; },
   get lavaDuration() { return lavaBuf ? lavaBuf.duration : 0; }, // seconds of sounds/lava_chicken.mp3 (0 until it loads)

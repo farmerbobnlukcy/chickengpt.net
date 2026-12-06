@@ -986,7 +986,30 @@ $('play').addEventListener('click', () => {
   initAudio(); started = true; document.body.classList.add('playing'); $('start').style.display = 'none'; clock = performance.now();
   if (!isTouch) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {} }
   toast('CAUSE CHAOS', 1.6); sfx.cluck();
+  if (CAMEO_LINK) runCameoLink();
 });
+
+// Direct link to the cameo: chickengpt.net/chicken-simulator/?cameo
+// After Play, Azriel shows up in front of the chicken and the laser fires at him, so the real sequence runs:
+// laser hits Azriel -> TheHannah appears -> the "he knew he messed up" sting -> Hannah's cameo audio.
+const CAMEO_LINK = /[?&]cameo\b/.test(location.search);
+let cameoAim = null;
+function aimCameraAt(e) {
+  yaw = Math.atan2(e.pos.x - player.pos.x, e.pos.z - player.pos.z); player.heading = yaw;
+  const bp = pitch;
+  for (let p = PITCH_MIN; p <= 1.2; p += 0.02) { pitch = p; updateCamera(0); if (pick().e === e) return true; }
+  pitch = bp; updateCamera(0); return false;
+}
+async function runCameoLink() {
+  const t0 = performance.now(), ready = () => ['knew', 'cameo'].every(k => sfx.clipsLoaded.includes(k));
+  while (!ready() && performance.now() - t0 < 8000) await new Promise(r => setTimeout(r, 100)); // wait for the sting and the cameo to load
+  if (ending || !started) return;
+  let cat = entities.find(e => e.type === 'blackcat' && e.alive);
+  if (!cat) cat = spawn('blackcat', new THREE.Vector3(player.pos.x + Math.sin(yaw) * 6, 0, player.pos.z + Math.cos(yaw) * 6));
+  if (!cat) return;
+  cameoAim = cat; mouseFire = true;
+  setTimeout(() => { if (cameoAim === cat && !ending) { mouseFire = false; triggerHannah(cat); } cameoAim = null; }, 2500); // never miss
+}
 
 // ---------- abilities ----------
 function tryRex() {
@@ -1195,6 +1218,7 @@ function updateLaser(dt) {
   const hot = overheatT > 0, hb = $('heat');
   if (hb) { hb.style.display = laserHeat > 0.05 ? 'block' : 'none'; hb.firstChild.style.width = Math.min(100, laserHeat / LP.laserHeat * 100).toFixed(1) + '%'; hb.classList.toggle('hot', hot); }
   $('cross').classList.toggle('hot', hot);
+  if (cameoAim && !ending) aimCameraAt(cameoAim); // ?cameo link: keep the crosshair on Azriel
   const res = bust ? { point: bust.aim.clone(), e: null } : standoff && standoff.laser ? { point: standoff.aim.clone(), e: null } : lock ? lockShot() : pick(); aimed = res.e;
   $('cross').classList.toggle('on', !!aimed);
   sfx.laser(firing, player.isRex);
@@ -2015,6 +2039,7 @@ function triggerHannah(cat) {
   if (ending) return;
   endBust();
   ending = { phase: 'strike', t: 0, cat, ph: 0 };
+  cameoAim = null;
   mouseFire = touchFire = false; keys.clear(); actHeld = false; sfx.laser(false, false);
   if (player.riding) dismount();
   if (player.isRex) { player.isRex = false; player.r = 0.45; player.rexT = 0; stats.charge = 0; player.chicken.visible = true; player.rex.visible = false; }
@@ -2072,10 +2097,11 @@ function updateEnding(dt) {
     E.phase = 'reveal'; E.t = 0;
   } else if (E.phase === 'reveal') {
     if (E.t < 0.65) return;
-    sfx.heKnew();
+    E.knew = sfx.heKnew(); // "at this moment he knew he messed up"
     E.phase = 'sound'; E.t = 0;
   } else if (E.phase === 'sound') {
-    if (E.t < 0.75) return;
+    if (E.t < (E.knew ? E.knew + 0.1 : 0.75)) return; // let the sting finish
+    E.cameo = sfx.hannahCameo(); // then Hannah's cameo plays
     showGameOver('arrive');
     E.phase = 'enter'; E.t = 0;
   } else if (E.phase === 'enter') {
@@ -2119,7 +2145,7 @@ function resetGame() {
   for (const L of loot) scene.remove(L.obj); loot.length = 0;
   for (const pp of poops) scene.remove(pp.obj); poops.length = 0; poopT = rand(...QUANTITIES.poop.every);
   chatterT = rand(9, 15); chickCD = 0; cardHTML = ''; joke = null; stopCadence(); sprintT = 0; cadenceCD = rand(20, 35);
-  removeHannahBolt(ending);
+  removeHannahBolt(ending); sfx.stopCameo(); cameoAim = null;
   if (ending && ending.h) scene.remove(ending.h); ending = null;
   removeTrain(false); trainWait = TQ.firstDelay;
   if (standoff) endStandoff(); standoffCD = 0; bust = null; resetHolder();
@@ -2237,7 +2263,7 @@ window.__chicken = {
   quiet({ steve = true, lucky = true } = {}) { if (steve) steveSpawned = true; if (lucky) luckyT = 1e9; }, // test-only: keep Steve / Lucky out of a test
   get draw() { const r = renderer.info.render; return { calls: r.calls, triangles: r.triangles }; },
   get canvasSize() { return [renderer.domElement.width, renderer.domElement.height]; },
-  get inputLocked() { return !!bust; }, get lavaLoaded() { return sfx.lavaLoaded; }, get lavaPlaying() { return sfx.lavaPlaying; }, get clipsLoaded() { return sfx.clipsLoaded; }, get yaw() { return yaw; }, get laser() { return { heat: laserHeat, overheat: overheatT, firing }; },
+  get inputLocked() { return !!bust; }, get lavaLoaded() { return sfx.lavaLoaded; }, get lavaPlaying() { return sfx.lavaPlaying; }, get clipsLoaded() { return sfx.clipsLoaded; }, get cameoPlaying() { return sfx.cameoPlaying; }, get yaw() { return yaw; }, get laser() { return { heat: laserHeat, overheat: overheatT, firing }; },
   spawnSteve(dist = 20) { steveSpawned = true; const a = rand(0, Math.PI * 2); return spawn('steve', new THREE.Vector3(clamp(player.pos.x + Math.sin(a) * dist, -100, 100), 0, clamp(player.pos.z + Math.cos(a) * dist, -100, 100))); },
   standOnTrack(x = 0) { player.pos.set(x, 0, TRK.z); player.vel.set(0, 0, 0); player.onGround = true; },
   spawnBlackCat() { if (countOf('blackcat') >= QUANTITIES.blackcat.max) return true; const e = spawn('blackcat', new THREE.Vector3(player.pos.x + Math.sin(yaw) * 6, 0, player.pos.z + Math.cos(yaw) * 6)); return !!e; },
