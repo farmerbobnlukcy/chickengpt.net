@@ -53,6 +53,6 @@ form.addEventListener('submit', event => { event.preventDefault(); send(message.
 for (const button of document.querySelectorAll('.suggestions button')) {
   button.addEventListener('click', () => send(button.textContent));
 }
-const ready = fetch('/api/session').then(response => response.json()).then(showMoods).catch(() => {});
+const ready = fetch('/api/session').then(response => response.json()).then(data => showMoods(data.moods)).catch(() => {});
 buttons.forEach(button => { button.disabled = true; });
 ready.finally(() => buttons.forEach(button => { button.disabled = false; }));
