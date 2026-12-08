@@ -60,6 +60,8 @@
   #touch button:hover, #touch button:focus-visible { background: var(--fg); color: var(--bg); text-shadow: none; outline: none; }
   #touch button:disabled { opacity: .4; cursor: default; }
   #touch button:disabled:hover { background: transparent; color: var(--fg); }
+  .handoff button { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--dim); border-radius: 2px; cursor: pointer; margin: 4px 0 0 8px; padding: 3px 9px; }
+  .handoff button:hover, .handoff button:focus-visible { background: var(--fg); color: var(--bg); }
   .helptable { white-space: pre; overflow-x: auto; }
   form span { padding-top: 2px; }
   #in {
@@ -168,6 +170,7 @@ let sinceTeaser = 0;
 let nextTeaserAt = 2;          // first teaser lands on the 2nd message
 let hunger = 0;                // the hungrier it gets, the more it clucks
 let lastReply = "";
+let plainReplies = 0;
 
 /* ---------- typing ---------- */
 async function say(text, cls = "bot", tag = null, speed = 16) {
@@ -186,6 +189,51 @@ async function say(text, cls = "bot", tag = null, speed = 16) {
   }
   scroll();
   return div;
+}
+
+async function offerHuhnHandoff() {
+  const offer = document.createElement("div");
+  offer.className = "line";
+  const text = document.createElement("span");
+  offer.append(text);
+  log.appendChild(offer);
+  const opening = "Perhaps you would like to speak to ";
+  const correction = "someone";
+  const ending = "something more.... Capable.";
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    text.textContent = opening + ending;
+  } else {
+    for (const character of opening + correction) {
+      text.textContent += character;
+      scroll();
+      await sleep(28);
+    }
+    await sleep(350);
+    for (let i = 0; i < correction.length; i++) {
+      text.textContent = text.textContent.slice(0, -1);
+      await sleep(45);
+    }
+    for (const part of ["something", " more.... Capable."]) {
+      for (const character of part) {
+        text.textContent += character;
+        scroll();
+        await sleep(28);
+      }
+      if (part === "something") await sleep(420);
+    }
+  }
+  for (const label of ["Yes", "No"]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("click", () => {
+      if (label === "Yes") location.assign("https://huhn.agency/");
+      else { offer.remove(); input.focus(); }
+    });
+    offer.append(button);
+  }
+  offer.classList.add("handoff");
+  scroll();
 }
 
 function sayLink(label, url) {
@@ -1171,6 +1219,7 @@ async function handle(raw) {
   reply = degrade(reply);
   await say("CHICKENGPT: " + reply, "bot");
   if (hunger === 9) await say("(ChickenGPT is getting hungry. Type /feed.)", "sys", null, 8);
+  if (++plainReplies === 3) await offerHuhnHandoff();
 }
 
 const touch = document.getElementById("touch");
